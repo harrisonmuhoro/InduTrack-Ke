@@ -196,9 +196,27 @@ describe('CM-1C-A Company Manager Foundation', () => {
     });
     unmount();
 
-    // Mixed-role inactive account: backend /profile or /company-manager/* returns 403 -> AuthContext clears user -> redirected to /login
-    authState.user = null;
-    authState.role = null;
+    // Mixed-role account (company + inactive company_supervisor): backend rejects /company-manager/dashboard with HTTP 403
+    authState.user = {
+      id: 40,
+      name: 'Mixed Role User',
+      email: 'mixed@safaricom.co.ke',
+      company_supervisor: { id: 5, company_id: 1, is_active: false },
+    };
+    authState.role = 'company';
+
+    api.get.mockImplementation((url) => {
+      if (url === '/notifications') return Promise.resolve({ data: [] });
+      if (url === '/company-manager/dashboard') {
+        return Promise.reject({
+          response: {
+            status: 403,
+            data: { message: 'Forbidden. Account or supervisor status is inactive.' },
+          },
+        });
+      }
+      return Promise.resolve({ data: {} });
+    });
 
     render(
       <MemoryRouter initialEntries={['/company-manager']}>
@@ -207,8 +225,10 @@ describe('CM-1C-A Company Manager Foundation', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Bridging the gap between education and industry/i)).toBeInTheDocument();
+      expect(screen.getByText('Failed to load dashboard')).toBeInTheDocument();
     });
+    expect(screen.getByText('Forbidden. Account or supervisor status is inactive.')).toBeInTheDocument();
+    expect(screen.queryByText('Active Opportunities')).not.toBeInTheDocument();
   });
 
   it('loads company profile, handles successful update, and displays server validation errors', async () => {
