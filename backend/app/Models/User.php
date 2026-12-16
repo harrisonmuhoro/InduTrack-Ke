@@ -199,6 +199,24 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Centralized activation check enforced across auth and middleware.
+     * Any user holding the company_supervisor role must have an active
+     * supervisor record regardless of any additional roles on the account.
+     */
+    public function passesActivationRequirements(): bool
+    {
+        if (!$this->isAccountActive()) {
+            return false;
+        }
+
+        if ($this->isCompanySupervisor()) {
+            return $this->isActiveCompanySupervisor();
+        }
+
+        return true;
+    }
+
+    /**
      * Resolve the company ID strictly according to the user's actual role.
      * - Company supervisors strictly use their assigned supervisor relationship (company_supervisors.company_id).
      * - Company managers strictly use their direct company assignment (users.company_id).

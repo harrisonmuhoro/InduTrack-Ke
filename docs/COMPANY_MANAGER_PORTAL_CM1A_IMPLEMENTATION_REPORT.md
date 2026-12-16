@@ -19,9 +19,10 @@
    - Locks the target `Placement` and `CompanySupervisor` rows inside `DB::transaction`, verifies the authenticated manager owns the placement's company, verifies the target supervisor belongs to the same company and is active, rejects no-op assignments, updates `placements.company_supervisor_id`, inserts a `PlacementSupervisorHistory` record with `previous_company_supervisor_id`, `new_company_supervisor_id`, `changed_by`, `reason`, and `assigned_at`, and records an `AuditLog` event atomically.
    - Preserves historical `weekly_logs` and `evaluations` authorship unchanged.
 
-3. **Authentication & 2FA Activation Enforcement**
-   - `AuthController` (`login`, `setup2fa`, `verify2fa`, `profile`) enforces `canAuthenticate()` (global `users.is_active` and supervisor `company_supervisors.is_active` for `company_supervisor` accounts) both at initial login and before completing a pending 2FA challenge, returning a non-leaking `403` response and clearing pending 2FA session keys.
-   - `RoleMiddleware`, `SupervisorController`, `CompanyPolicy`, `PlacementPolicy`, `ApplicationPolicy`, `EvaluationPolicy`, `LogbookEntryPolicy`, and `StudentPolicy` enforce active supervisor status on protected requests.
+3. **Authentication & 2FA Activation Enforcement (Including Mixed-Role Accounts)**
+   - `User::passesActivationRequirements()` centralizes activation enforcement: global `users.is_active` is always required, and any user holding the `company_supervisor` role must satisfy `isActiveCompanySupervisor()` **regardless of any additional roles** (`company`, `super_admin`, etc.).
+   - `AuthController` (`login`, `setup2fa`, `verify2fa`, `profile`), `RoleMiddleware`, and `PermissionMiddleware` all enforce `passesActivationRequirements()`.
+   - Normal `company` managers and `super_admin` users without `company_supervisor` remain unaffected.
 
 4. **Model Activation & Mass-Assignment Protection**
    - `User` keeps `is_active` and `deactivated_at` out of `#[Fillable]` so ordinary profile requests cannot mutate activation state, while exposing scoped `activateAccount()` and `deactivateAccount()` helpers.
@@ -39,19 +40,20 @@
 
 ---
 
-## 3. Tests Executed & Results
+## 3. Local Tests Executed & Results
 
 | Suite / Command | Result | Details |
 |---|---|---|
-| `php artisan test tests/Feature/CompanyManager` | **Passed** | **16 passed / 16** (95 assertions) — covers migrations/rollback, FK retention restrictions, token hashing/expiry/revocation/replacement, concurrent child-process acceptance, assignment/reassignment atomicity & rollback, cross-company/inactive/role rejections, 2FA deactivation mid-challenge, Sanctum token revocation, and reactivation. |
-| `php artisan test` | **Passed** | **159 passed / 159** (551 assertions) — full backend suite including Phase 3, Phase 4 security isolation, 2FA, and CM-1A tests. |
+| `php artisan test tests/Feature/CompanyManager` | **Passed** | **22 passed / 22** (112 assertions) — covers migrations/rollback, FK retention restrictions, token hashing/expiry/revocation/replacement, concurrent child-process acceptance, assignment/reassignment atomicity & rollback, cross-company/inactive/role rejections, mixed-role (`company` + `company_supervisor`, `super_admin` + `company_supervisor`) login/session/2FA blocking, normal manager/superadmin preservation, Sanctum token revocation, and reactivation. |
+| `php artisan test` | **Passed** | **165 passed / 165** (568 assertions) — full backend suite including Phase 3, Phase 4 security isolation, 2FA, and CM-1A tests. |
+| `composer validate --strict` | **Passed** | `./composer.json is valid`. |
 
 ---
 
 ## 4. CI Workflow Results
 
-- Pushed to `feature/company-manager-portal` (`9c7abf4`).
-- No GitHub Actions workflow run was triggered for `feature/company-manager-portal` because [.github/workflows/backend-tests.yml](file:///d:/wamp64/www/InduTrack/.github/workflows/backend-tests.yml) currently triggers only on pushes to `main` / `codex/**` and pull requests targeting `main` (verified via GitHub Actions API: 0 runs for `feature/company-manager-portal`).
+- Updated [.github/workflows/backend-tests.yml](file:///d:/wamp64/www/InduTrack/.github/workflows/backend-tests.yml) `on.push.branches` to `[main, "codex/**", feature/company-manager-portal]` while preserving `pull_request` (`main`) and all existing jobs (`laravel-tests` and `frontend-checks`).
+- Triggering CI run on push to `feature/company-manager-portal`...
 
 ---
 

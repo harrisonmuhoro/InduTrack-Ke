@@ -9,6 +9,7 @@ use App\Services\SupervisorInvitationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class Cm1aAuthenticationLifecycleTest extends TestCase
@@ -36,7 +37,18 @@ class Cm1aAuthenticationLifecycleTest extends TestCase
         ]);
     }
 
-    private function createUserWithRole(string $roleName, array $overrides = []): User
+    private function attachRoles(User $user, array $roles): void
+    {
+        foreach ($roles as $roleName) {
+            $roleId = $this->seedRole($roleName);
+            DB::table('user_roles')->insertOrIgnore([
+                'user_id' => $user->id,
+                'role_id' => $roleId,
+            ]);
+        }
+    }
+
+    private function createUserWithRoles(array $roles, array $overrides = []): User
     {
         $user = new User();
         $user->forceFill(array_merge([
@@ -47,25 +59,90 @@ class Cm1aAuthenticationLifecycleTest extends TestCase
             'is_active' => true,
         ], $overrides))->save();
 
-        $roleId = $this->seedRole($roleName);
-        DB::table('user_roles')->insert([
-            'user_id' => $user->id,
-            'role_id' => $roleId,
-        ]);
+        $this->attachRoles($user, $roles);
 
         return $user;
+    }
+
+    public function test_inactive_supervisor_only_cannot_authenticate_or_access_protected_routes(): void
+    {
+        $company = Company::create(['name' => 'SupOnly Co', 'email' => 'hr@suponly.ke', 'is_verified' => true]);
+        $supUser = $this->createUserWithRoles(['company_supervisor'], ['email' => 'sup.only@suponly.ke']);
+        CompanySupervisor::create(['user_id' => $supUser->id, 'company_id' => $company->id, 'is_active' => false]);
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'sup.only@suponly.ke',
+            'password' => 'password123',
+        ])->assertStatus(403);
+
+        // Existing session / actingAs must also be blocked with 403
+        Sanctum::actingAs($supUser);
+        $this->getJson('/api/supervisors/students')->assertStatus(403);
+    }
+
+    public function test_inactive_supervisor_with_company_role_cannot_bypass_activation_check(): void
+    {
+        $company = Company::create(['name' => 'Mixed Co', 'email' => 'hr@mixed.ke', 'is_verified' => true]);
+        $mixedUser = $this->createUserWithRoles(['company', 'company_supervisor'], [
+            'email' => 'mixed.co@mixed.ke',
+            'company_id' => $company->id,
+        ]);
+        CompanySupervisor::create(['user_id' => $mixedUser->id, 'company_id' => $company->id, 'is_active' => false]);
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'mixed.co@mixed.ke',
+            'password' => 'password123',
+        ])->assertStatus(403);
+
+        // Existing session must be blocked on both supervisor and company routes
+        Sanctum::actingAs($mixedUser);
+        $this->getJson('/api/supervisors/students')->assertStatus(403);
+        $this->getJson('/api/companies/slots')->assertStatus(403);
+    }
+
+    public function test_inactive_supervisor_with_super_admin_role_cannot_bypass_activation_check(): void
+    {
+        $company = Company::create(['name' => 'Mixed Admin Co', 'email' => 'hr@mixedadmin.ke', 'is_verified' => true]);
+        $mixedAdmin = $this->createUserWithRoles(['super_admin', 'company_supervisor'], [
+            'email' => 'mixed.admin@mixedadmin.ke',
+        ]);
+        CompanySupervisor::create(['user_id' => $mixedAdmin->id, 'company_id' => $company->id, 'is_active' => false]);
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'mixed.admin@mixedadmin.ke',
+            'password' => 'password123',
+        ])->assertStatus(403);
+
+        Sanctum::actingAs($mixedAdmin);
+        $this->getJson('/api/supervisors/students')->assertStatus(403);
+        $this->getJson('/api/superadmin/system-stats')->assertStatus(403);
+    }
+
+    public function test_active_supervisor_can_authenticate_and_access_supervisor_routes(): void
+    {
+        $company = Company::create(['name' => 'Active Co', 'email' => 'hr@active.ke', 'is_verified' => true]);
+        $supUser = $this->createUserWithRoles(['company_supervisor'], ['email' => 'active.sup@active.ke']);
+        CompanySupervisor::create(['user_id' => $supUser->id, 'company_id' => $company->id, 'is_active' => true]);
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'active.sup@active.ke',
+            'password' => 'password123',
+        ])->assertOk()->assertJsonPath('role', 'company_supervisor');
+
+        $this->getJson('/api/supervisors/students')->assertOk();
     }
 
     public function test_supervisor_deactivated_between_password_and_2fa_cannot_complete_challenge(): void
     {
         $company = Company::create(['name' => '2FA Co', 'email' => 'hr@2fa.ke', 'is_verified' => true]);
-        $manager = $this->createUserWithRole('company', ['company_id' => $company->id]);
+        $manager = $this->createUserWithRoles(['company'], ['company_id' => $company->id]);
 
         $google2fa = app('pragmarx.google2fa');
         $secret = $google2fa->generateSecretKey();
 
-        $supUser = $this->createUserWithRole('company_supervisor', [
+        $supUser = $this->createUserWithRoles(['company', 'company_supervisor'], [
             'email' => 'sup.2fa@2fa.ke',
+            'company_id' => $company->id,
             'password' => Hash::make('password123'),
             'two_factor_enabled' => true,
             'google2fa_secret' => $secret,
@@ -94,8 +171,8 @@ class Cm1aAuthenticationLifecycleTest extends TestCase
     public function test_existing_sanctum_token_is_blocked_on_deactivation_and_restored_on_reactivation(): void
     {
         $company = Company::create(['name' => 'Token Co', 'email' => 'hr@tok.ke', 'is_verified' => true]);
-        $manager = $this->createUserWithRole('company', ['company_id' => $company->id]);
-        $supUser = $this->createUserWithRole('company_supervisor', ['email' => 'sup.tok@tok.ke']);
+        $manager = $this->createUserWithRoles(['company'], ['company_id' => $company->id]);
+        $supUser = $this->createUserWithRoles(['company_supervisor'], ['email' => 'sup.tok@tok.ke']);
         $supervisor = CompanySupervisor::create([
             'user_id' => $supUser->id,
             'company_id' => $company->id,
@@ -104,7 +181,6 @@ class Cm1aAuthenticationLifecycleTest extends TestCase
 
         $plainToken = $supUser->createToken('api')->plainTextToken;
 
-        // Active supervisor can access supervisor endpoint
         $this->withHeader('Authorization', 'Bearer ' . $plainToken)
             ->getJson('/api/supervisors/students')
             ->assertOk();
@@ -132,9 +208,37 @@ class Cm1aAuthenticationLifecycleTest extends TestCase
             ->assertOk();
     }
 
+    public function test_normal_company_manager_without_supervisor_role_retains_access(): void
+    {
+        $company = Company::create(['name' => 'Normal Co', 'email' => 'hr@normal.ke', 'is_verified' => true]);
+        $this->createUserWithRoles(['company'], [
+            'email' => 'manager@normal.ke',
+            'company_id' => $company->id,
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'manager@normal.ke',
+            'password' => 'password123',
+        ])->assertOk()->assertJsonPath('role', 'company');
+
+        $this->getJson('/api/companies/slots')->assertOk();
+    }
+
+    public function test_normal_super_admin_without_supervisor_role_retains_access(): void
+    {
+        $this->createUserWithRoles(['super_admin'], ['email' => 'sa@indutrack.ke']);
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'sa@indutrack.ke',
+            'password' => 'password123',
+        ])->assertOk()->assertJsonPath('role', 'super_admin');
+
+        $this->getJson('/api/superadmin/system-stats')->assertOk();
+    }
+
     public function test_unrelated_roles_remain_unaffected_by_activation_changes(): void
     {
-        $studentUser = $this->createUserWithRole('student', ['email' => 'stu@uonbi.ac.ke']);
+        $this->createUserWithRoles(['student'], ['email' => 'stu@uonbi.ac.ke']);
 
         $this->postJson('/api/auth/login', [
             'email' => 'stu@uonbi.ac.ke',

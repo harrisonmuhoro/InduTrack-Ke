@@ -269,15 +269,7 @@ class AuthController extends Controller
 
     private function canAuthenticate(User $user): bool
     {
-        if (!$user->isAccountActive()) {
-            return false;
-        }
-
-        if ($user->isCompanySupervisor() && !$user->isCompany() && !$user->isSuperAdmin()) {
-            return $user->isActiveCompanySupervisor();
-        }
-
-        return true;
+        return $user->passesActivationRequirements();
     }
 
     public function profile(Request $request)
