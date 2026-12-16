@@ -41,7 +41,7 @@ All routes are protected by `auth:sanctum` and `role:company` middleware (which 
 
 - **`App\Services\ApplicationDecisionService`** (authoritative shared service used by both `CompanyManagerApplicantController::updateStatus` and legacy `ApplicationController::updateStatus`):
   - Enforces valid transitions (`submitted` → `shortlisted|accepted|rejected`, `shortlisted` → `accepted|rejected`; `draft`, `accepted`, `rejected` are non-transitionable).
-  - Locks `AttachmentSlot` with `lockForUpdate()` inside `DB::transaction`, verifies `slot.status === 'open'`, prevents double-counting an already-accepted application, and enforces `acceptedCount < slot.capacity` under concurrent requests.
+  - Locks `AttachmentSlot` and `Application` (`lockForUpdate()`) inside `DB::transaction`, allows existing `submitted`/`shortlisted` applications to be decided even after slot closure (while `ApplicationController::apply()` blocks new applications to closed slots), prevents double-counting an already-accepted application, and enforces `acceptedCount < slot.capacity` under concurrent requests.
   - Writes `AuditLog` (`application.status_updated`) with authenticated actor and dispatches `ApplicationStatusUpdated` notification after commit.
 - **`ApplicationController::apply()`**: Rejects applications to closed slots (`status !== 'open'`) with `422`.
 - **`App\Services\PlacementSupervisorAssignmentService::unassign()`**: Row-locks `Placement`, verifies company ownership, sets `company_supervisor_id = null`, creates `PlacementSupervisorHistory` and `AuditLog` atomically, preserves historical `weekly_logs` and `evaluations`, and rejects repeated unassignment with `422`.
@@ -101,3 +101,4 @@ All routes are protected by `auth:sanctum` and `role:company` middleware (which 
 - **CM-1C / CM-1D Frontend:** No frontend pages, layouts, or UI components were implemented in CM-1B.
 - **Public Invitation Acceptance Endpoint:** Deferred until the corresponding frontend acceptance flow is wired, while `SupervisorInvitationService::accept()` remains tested at the service layer.
 - **Placements & Slots:** `placements` does not have a `slot_id` column in the audited schema, so slot-level reporting aggregates applications/acceptances per slot and company-wide placements separately.
+- **External Automated PR Review:** On PR #5, CodeRabbit skipped automatic review and Copilot could not complete its review due to quota; all 3 GitHub Actions CI jobs (`laravel-tests`, `mysql-concurrency-tests`, `frontend-checks`) passed prior to merge.
