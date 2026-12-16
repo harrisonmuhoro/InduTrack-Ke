@@ -68,9 +68,9 @@ All routes are protected by `auth:sanctum` and `role:company` middleware (which 
 2. **Slot Closure vs. Application Submission (`CompanyManagerSlotController::close()` & `ApplicationController::apply()`)**:
    - Both `close()` and `apply()` now lock the `attachment_slots` row (`lockForUpdate()`) inside `DB::transaction`.
    - `apply()` rechecks `$slot->status === 'open'`, duplicate applications (`lockForUpdate()`), and active placements inside the transaction, preventing new applications from racing past slot closure.
-3. **Closed-Slot Application Decision Semantics**:
-   - **Current Rule:** `ApplicationDecisionService::decide()` rejects transitioning an application to `accepted` when `$slot->status !== 'open'` (`422`), meaning closing an opportunity blocks both new applications and new acceptances on that slot.
-   - This rule is explicitly covered by `Cm1bApiTest`. If business requirements intend for closing an opportunity to stop *new applications only* while still allowing managers to accept pre-existing pending applicants, an explicit product decision should be made before altering this rule.
+3. **Closed-Slot Application Decision Semantics (Resolved)**:
+   - **Resolved Rule:** Closing an opportunity stops **new** student applications (`ApplicationController::apply()` returns `422`), while existing `submitted`/`shortlisted` applications submitted prior to closure can still be shortlisted, accepted (within `slot.capacity`), or rejected by the company manager.
+   - Explicitly covered by `Cm1bApiTest`.
 4. **MySQL 8 / InnoDB Concurrency Verification**:
    - `backend/config/database.php` sets `'engine' => env('DB_ENGINE', 'InnoDB')` so MySQL tables use InnoDB row-level locking and transactions rather than defaulting to MyISAM.
    - Added `Tests\Feature\CompanyManager\Cm1bMySqlConcurrencyTest` (4 tests) using a deterministic file-based readiness/go synchronization barrier (`runWithBarrier`) across separate PHP processes to verify concurrent InnoDB `SELECT ... FOR UPDATE` behavior for: capacity=1 acceptance race, capacity reduction vs. acceptance race, slot closure vs. `apply()` race, and transaction rollback on audit failure.
@@ -101,4 +101,3 @@ All routes are protected by `auth:sanctum` and `role:company` middleware (which 
 - **CM-1C / CM-1D Frontend:** No frontend pages, layouts, or UI components were implemented in CM-1B.
 - **Public Invitation Acceptance Endpoint:** Deferred until the corresponding frontend acceptance flow is wired, while `SupervisorInvitationService::accept()` remains tested at the service layer.
 - **Placements & Slots:** `placements` does not have a `slot_id` column in the audited schema, so slot-level reporting aggregates applications/acceptances per slot and company-wide placements separately.
-- **Closed-Slot Pending Decisions:** Currently blocked by `ApplicationDecisionService`; awaiting explicit product confirmation if pending applications should remain acceptable after slot closure.

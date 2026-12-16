@@ -44,12 +44,8 @@ class ApplicationDecisionService
             }
 
             if ($targetStatus === 'accepted') {
-                if ($slot->status !== 'open') {
-                    throw ValidationException::withMessages([
-                        'status' => ['Cannot accept an application for a closed attachment slot.'],
-                    ]);
-                }
-
+                // Closing a slot stops new applications (enforced in ApplicationController::apply),
+                // while existing submitted/shortlisted applications may still be decided within capacity.
                 $acceptedCount = Application::where('slot_id', $slot->id)
                     ->where('status', 'accepted')
                     ->where('id', '!=', $lockedApp->id)
