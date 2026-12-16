@@ -565,8 +565,20 @@ class AuthorizationTest extends TestCase
         $sfcManager = User::where('email', 'hr@safaricom.co.ke')->first();
         $this->assertNotNull($sfcManager);
 
-        // Find a Safaricom application (e.g. John's application)
-        $sfcApp = \App\Models\Application::whereHas('slot.company', fn($q) => $q->where('email', 'hr@safaricom.co.ke'))->first();
+        // Find or create a submitted Safaricom application that can legitimately be shortlisted
+        $sfcApp = \App\Models\Application::where('status', 'submitted')
+            ->whereHas('slot.company', fn($q) => $q->where('email', 'hr@safaricom.co.ke'))
+            ->first();
+        if (!$sfcApp) {
+            $sfcSlot = \App\Models\AttachmentSlot::whereHas('company', fn($q) => $q->where('email', 'hr@safaricom.co.ke'))->firstOrFail();
+            $otherStudent = \App\Models\Student::whereDoesntHave('applications', fn($q) => $q->where('slot_id', $sfcSlot->id))->firstOrFail();
+            $sfcApp = \App\Models\Application::create([
+                'student_id' => $otherStudent->id,
+                'slot_id' => $sfcSlot->id,
+                'status' => 'submitted',
+                'cover_letter' => 'Test application',
+            ]);
+        }
         $this->assertNotNull($sfcApp);
 
         // Find a KCB application (e.g. David's application)

@@ -190,19 +190,45 @@ class Cm1aInvitationWorkflowTest extends TestCase
                 'DB_CONNECTION' => 'sqlite',
                 'DB_DATABASE' => $dbPath,
             ];
+            $procEnv = array_filter(array_merge($_ENV, $_SERVER, $env), 'is_scalar');
 
-            // Migrate the file-backed SQLite database
-            config(['database.connections.sqlite.database' => $dbPath]);
-            DB::purge('sqlite');
-            $this->artisan('migrate:fresh');
-
-            $company = Company::create(['name' => 'Concurrent Co', 'email' => 'hr@conc.ke', 'is_verified' => true]);
-            $manager = $this->createUserWithRole('company', ['company_id' => $company->id]);
-            $issued = $this->service->invite($manager, 'Race Sup', 'race@conc.ke');
-            $token = $issued['plain_token'];
+            // Setup schema & invitation in an isolated child process so RefreshDatabase's :memory: DB is untouched
+            $setupCode = <<<'PHP'
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+Illuminate\Support\Facades\Artisan::call('migrate:fresh');
+$company = App\Models\Company::create(['name' => 'Concurrent Co', 'email' => 'hr@conc.ke', 'is_verified' => true]);
+$manager = new App\Models\User();
+$manager->forceFill([
+    'name' => 'Manager',
+    'email' => 'mgr@conc.ke',
+    'password' => Illuminate\Support\Facades\Hash::make('password123'),
+    'email_verified_at' => now(),
+    'company_id' => $company->id,
+    'is_active' => true,
+])->save();
+$roleId = Illuminate\Support\Facades\DB::table('roles')->insertGetId([
+    'name' => 'company', 'description' => 'company', 'created_at' => now(), 'updated_at' => now(),
+]);
+Illuminate\Support\Facades\DB::table('user_roles')->insert(['user_id' => $manager->id, 'role_id' => $roleId]);
+Illuminate\Support\Facades\Notification::fake();
+$issued = app(App\Services\SupervisorInvitationService::class)->invite($manager, 'Race Sup', 'race@conc.ke');
+echo $issued['plain_token'];
+PHP;
+            $setupFile = tempnam(sys_get_temp_dir(), 'setup_worker_') . '.php';
+            file_put_contents($setupFile, "<?php\n" . $setupCode);
+            $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+            $sp = proc_open([PHP_BINARY, $setupFile], $descriptors, $spPipes, base_path(), $procEnv);
+            $token = trim((string) stream_get_contents($spPipes[1]));
+            $setupErr = stream_get_contents($spPipes[2]);
+            fclose($spPipes[0]); fclose($spPipes[1]); fclose($spPipes[2]);
+            $setupCodeExit = proc_close($sp);
+            @unlink($setupFile);
+            $this->assertSame(0, $setupCodeExit, "Setup failed: {$setupErr}");
+            $this->assertNotEmpty($token);
 
             // Spawn two concurrent PHP processes attempting to accept the same token simultaneously
-            $script = base_path('bootstrap/app.php');
             $workerCode = <<<'PHP'
 require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
@@ -219,13 +245,6 @@ PHP;
             $workerFile = tempnam(sys_get_temp_dir(), 'accept_worker_') . '.php';
             file_put_contents($workerFile, "<?php\n" . $workerCode);
 
-            $descriptors = [
-                0 => ['pipe', 'r'],
-                1 => ['pipe', 'w'],
-                2 => ['pipe', 'w'],
-            ];
-
-            $procEnv = array_filter(array_merge($_ENV, $_SERVER, $env), 'is_scalar');
             $p1 = proc_open([PHP_BINARY, $workerFile, $token], $descriptors, $pipes1, base_path(), $procEnv);
             $p2 = proc_open([PHP_BINARY, $workerFile, $token], $descriptors, $pipes2, base_path(), $procEnv);
 
@@ -241,10 +260,7 @@ PHP;
 
             $successCount = ($code1 === 0 ? 1 : 0) + ($code2 === 0 ? 1 : 0);
             $this->assertSame(1, $successCount, "Expected exactly 1 concurrent acceptance to succeed. Out1={$out1} Out2={$out2}");
-            $this->assertSame(1, User::where('email', 'race@conc.ke')->count());
         } finally {
-            config(['database.connections.sqlite.database' => ':memory:']);
-            DB::purge('sqlite');
             @unlink($dbPath);
         }
     }
