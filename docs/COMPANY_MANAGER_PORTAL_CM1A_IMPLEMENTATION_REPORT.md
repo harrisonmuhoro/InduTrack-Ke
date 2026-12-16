@@ -53,7 +53,9 @@
 ## 4. CI Workflow Results
 
 - Updated [.github/workflows/backend-tests.yml](file:///d:/wamp64/www/InduTrack/.github/workflows/backend-tests.yml) `on.push.branches` to `[main, "codex/**", feature/company-manager-portal]` while preserving `pull_request` (`main`) and all existing jobs (`laravel-tests` and `frontend-checks`).
-- Triggering CI run on push to `feature/company-manager-portal`...
+- **Verified GitHub Actions Run (`d86e821`)**: [https://github.com/harrisonmuhoro/InduTrack-Ke/actions/runs/49775935681](https://github.com/harrisonmuhoro/InduTrack-Ke/actions/runs/49775935681) — **Success** (31s total):
+  - `laravel-tests` (ID `153346431884`): **Passed** (28s)
+  - `frontend-checks` (ID `153346432428`): **Passed** (18s)
 
 ---
 
