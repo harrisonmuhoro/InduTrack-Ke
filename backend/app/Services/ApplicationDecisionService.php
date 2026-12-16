@@ -30,8 +30,9 @@ class ApplicationDecisionService
         ?string $ipAddress = null
     ): Application {
         return DB::transaction(function () use ($actor, $application, $targetStatus, $ipAddress) {
+            // Consistent lock order: lock attachment_slots BEFORE applications to prevent deadlocks
+            $slot = AttachmentSlot::whereKey($application->slot_id)->lockForUpdate()->firstOrFail();
             $lockedApp = Application::whereKey($application->id)->lockForUpdate()->firstOrFail();
-            $slot = AttachmentSlot::whereKey($lockedApp->slot_id)->lockForUpdate()->firstOrFail();
 
             $currentStatus = (string) $lockedApp->status;
             $allowed = self::ALLOWED_TRANSITIONS[$currentStatus] ?? [];

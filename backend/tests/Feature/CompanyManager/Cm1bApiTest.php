@@ -209,6 +209,17 @@ class Cm1bApiTest extends TestCase
         Sanctum::actingAs($student2->user);
         $this->postJson('/api/applications', ['slot_id' => $slotAId])->assertStatus(422);
 
+        // Current documented rule: accepting a pending application on a closed slot is also rejected
+        $pendingStudent = $this->createStudent();
+        $pendingApp = Application::create([
+            'student_id' => $pendingStudent->id,
+            'slot_id'    => $slotAId,
+            'status'     => 'submitted',
+        ]);
+        Sanctum::actingAs($managerA);
+        $this->patchJson("/api/company-manager/applicants/{$pendingApp->id}/status", ['status' => 'accepted'])
+            ->assertStatus(422);
+
         // Manager B sees only Company B slots
         Sanctum::actingAs($managerB);
         $this->getJson('/api/company-manager/slots')

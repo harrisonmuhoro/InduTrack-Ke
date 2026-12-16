@@ -8,6 +8,8 @@ use App\Models\AttachmentSlot;
 use App\Models\Placement;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Notifications\ApplicationStatusUpdated;
 use App\Services\ApplicationDecisionService;
 
@@ -21,36 +23,47 @@ class ApplicationController extends Controller
         ]);
 
         $student = Student::where('user_id', $request->user()->id)->firstOrFail();
-        $slot = AttachmentSlot::findOrFail($request->slot_id);
 
-        if ($slot->status !== 'open') {
-            return response()->json(['message' => 'This attachment slot is closed and not accepting applications.'], 422);
-        }
+        $application = DB::transaction(function () use ($request, $student) {
+            // Consistent lock order: lock attachment_slots row before checking/inserting applications
+            $slot = AttachmentSlot::whereKey($request->slot_id)->lockForUpdate()->firstOrFail();
 
-        // Prevent duplicate application for the same slot
-        $existingApp = Application::where('student_id', $student->id)
-            ->where('slot_id', $request->slot_id)
-            ->first();
+            if ($slot->status !== 'open') {
+                throw ValidationException::withMessages([
+                    'slot_id' => ['This attachment slot is closed and not accepting applications.'],
+                ]);
+            }
 
-        if ($existingApp) {
-            return response()->json(['message' => 'You have already applied for this slot.'], 422);
-        }
+            // Prevent duplicate application for the same slot
+            $existingApp = Application::where('student_id', $student->id)
+                ->where('slot_id', $slot->id)
+                ->lockForUpdate()
+                ->first();
 
-        // Prevent application if student already has an active placement
-        $activePlacement = Placement::where('student_id', $student->id)
-            ->where('status', 'active')
-            ->first();
+            if ($existingApp) {
+                throw ValidationException::withMessages([
+                    'slot_id' => ['You have already applied for this slot.'],
+                ]);
+            }
 
-        if ($activePlacement) {
-            return response()->json(['message' => 'You already have an active placement.'], 422);
-        }
+            // Prevent application if student already has an active placement
+            $activePlacement = Placement::where('student_id', $student->id)
+                ->where('status', 'active')
+                ->first();
 
-        $application = Application::create([
-            'student_id'   => $student->id,
-            'slot_id'      => $request->slot_id,
-            'status'       => 'submitted',
-            'cover_letter' => $request->cover_letter,
-        ]);
+            if ($activePlacement) {
+                throw ValidationException::withMessages([
+                    'slot_id' => ['You already have an active placement.'],
+                ]);
+            }
+
+            return Application::create([
+                'student_id'   => $student->id,
+                'slot_id'      => $slot->id,
+                'status'       => 'submitted',
+                'cover_letter' => $request->cover_letter,
+            ]);
+        });
 
         return response()->json($application, 201);
     }
