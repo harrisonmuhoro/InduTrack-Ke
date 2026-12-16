@@ -80,6 +80,18 @@ class AuthController extends Controller
             ]);
         }
 
+        if (!$user->isAccountActive()) {
+            return response()->json([
+                'message' => 'Your account has been deactivated. Contact your administrator.',
+            ], 403);
+        }
+
+        if ($user->isCompanySupervisor() && !$user->isActiveCompanySupervisor()) {
+            return response()->json([
+                'message' => 'Your supervisor account is inactive or pending activation.',
+            ], 403);
+        }
+
         // Discard any earlier partial challenge and rotate the session before
         // creating a new login state. A pending challenge is never an authenticated
         // session and cannot inherit another user's authenticated state.

@@ -60,4 +60,9 @@ class Placement extends Model
     {
         return $this->hasMany(\App\Models\StudentFlag::class);
     }
+
+    public function supervisorHistories()
+    {
+        return $this->hasMany(PlacementSupervisorHistory::class)->orderByDesc('assigned_at');
+    }
 }

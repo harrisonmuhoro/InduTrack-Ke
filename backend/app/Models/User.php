@@ -31,6 +31,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
+            'deactivated_at' => 'datetime',
         ];
     }
 
@@ -149,6 +151,28 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isCompany(): bool
     {
         return $this->hasRole('company');
+    }
+
+    /**
+     * Global account active check (defaults to true if column is null/unloaded).
+     */
+    public function isAccountActive(): bool
+    {
+        return ($this->is_active ?? true) === true;
+    }
+
+    /**
+     * Supervisor-specific active check: requires global account active,
+     * company_supervisor role, and an active company_supervisors record.
+     */
+    public function isActiveCompanySupervisor(): bool
+    {
+        if (!$this->isAccountActive() || !$this->isCompanySupervisor()) {
+            return false;
+        }
+
+        $supervisor = $this->companySupervisor;
+        return $supervisor !== null && ($supervisor->is_active ?? true) === true;
     }
 
     /**

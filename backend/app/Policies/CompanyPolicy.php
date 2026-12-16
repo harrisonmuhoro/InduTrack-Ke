@@ -40,8 +40,8 @@ class CompanyPolicy
             return true;
         }
 
-        // Assigned supervisor of this exact company (strict via company_supervisors table)
-        if ($user->isCompanySupervisor()) {
+        // Assigned supervisor of this exact company (strict via active company_supervisors table)
+        if ($user->isActiveCompanySupervisor()) {
             $supervisorCompanyId = $user->companySupervisor?->company_id;
             if ($supervisorCompanyId === $company->id) {
                 return true;

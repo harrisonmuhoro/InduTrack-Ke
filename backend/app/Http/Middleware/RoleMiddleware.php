@@ -21,6 +21,14 @@ class RoleMiddleware
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
+        if (!$user->isAccountActive()) {
+            return response()->json(['message' => 'Forbidden. Account is deactivated.'], 403);
+        }
+
+        if ($user->isCompanySupervisor() && !$user->isCompany() && !$user->isSuperAdmin() && !$user->isActiveCompanySupervisor()) {
+            return response()->json(['message' => 'Forbidden. Supervisor account is inactive.'], 403);
+        }
+
         // Support both spread args and comma-separated strings (e.g. 'role:institution_admin,super_admin')
         $parsedRoles = [];
         foreach ($roles as $role) {
