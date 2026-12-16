@@ -89,4 +89,64 @@ class PlacementSupervisorAssignmentService
             return $placement->fresh(['companySupervisor.user', 'supervisorHistories']);
         });
     }
+
+    /**
+     * Atomically remove the assigned company supervisor from a placement.
+     */
+    public function unassign(
+        User $manager,
+        int $placementId,
+        ?string $reason = null,
+        ?string $ipAddress = null
+    ): Placement {
+        if (!$manager->isAccountActive() || !$manager->isCompany() || !$manager->company_id) {
+            throw new AuthorizationException('Only an active company manager can unassign placement supervisors.');
+        }
+
+        $companyId = (int) $manager->company_id;
+
+        return DB::transaction(function () use ($manager, $companyId, $placementId, $reason, $ipAddress) {
+            $placement = Placement::whereKey($placementId)->lockForUpdate()->firstOrFail();
+
+            if ((int) $placement->company_id !== $companyId) {
+                throw new AuthorizationException('You cannot unassign supervisors for placements belonging to another company.');
+            }
+
+            if ($placement->company_supervisor_id === null) {
+                throw ValidationException::withMessages([
+                    'company_supervisor_id' => ['Placement does not currently have an assigned supervisor.'],
+                ]);
+            }
+
+            $previousSupervisorId = $placement->company_supervisor_id;
+            $assignedAt = now();
+
+            $placement->company_supervisor_id = null;
+            $placement->save();
+
+            PlacementSupervisorHistory::create([
+                'placement_id'                   => $placement->id,
+                'previous_company_supervisor_id' => $previousSupervisorId,
+                'new_company_supervisor_id'      => null,
+                'changed_by'                     => $manager->id,
+                'reason'                         => $reason,
+                'assigned_at'                    => $assignedAt,
+            ]);
+
+            AuditLog::record(
+                $manager,
+                $companyId,
+                'placement.supervisor_unassigned',
+                $placement,
+                [
+                    'previous_company_supervisor_id' => $previousSupervisorId,
+                    'new_company_supervisor_id'      => null,
+                    'reason'                         => $reason,
+                ],
+                $ipAddress
+            );
+
+            return $placement->fresh(['companySupervisor.user', 'supervisorHistories']);
+        });
+    }
 }

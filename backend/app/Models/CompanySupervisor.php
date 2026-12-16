@@ -61,4 +61,9 @@ class CompanySupervisor extends Model
     {
         return $this->hasMany(Placement::class, 'company_supervisor_id');
     }
+
+    public function activePlacements()
+    {
+        return $this->hasMany(Placement::class, 'company_supervisor_id')->where('status', 'active');
+    }
 }

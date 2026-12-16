@@ -20,4 +20,9 @@ class AttachmentSlot extends Model
     {
         return $this->hasMany(Application::class, 'slot_id');
     }
+
+    public function acceptedApplications()
+    {
+        return $this->hasMany(Application::class, 'slot_id')->where('status', 'accepted');
+    }
 }

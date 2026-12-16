@@ -303,7 +303,34 @@ GET    /students/documents
 POST   /students/documents
 ```
 
-### Company
+### Company Manager (`/company-manager`)
+
+```
+GET    /company-manager/dashboard
+GET    /company-manager/company
+PUT    /company-manager/company
+GET    /company-manager/slots
+POST   /company-manager/slots
+GET    /company-manager/slots/{slot}
+PUT    /company-manager/slots/{slot}
+PATCH  /company-manager/slots/{slot}/close
+GET    /company-manager/slots/{slot}/applicants
+GET    /company-manager/applicants
+GET    /company-manager/applicants/{application}
+PATCH  /company-manager/applicants/{application}/status
+GET    /company-manager/placements
+GET    /company-manager/placements/{placement}
+PUT    /company-manager/placements/{placement}/supervisor
+DELETE /company-manager/placements/{placement}/supervisor
+GET    /company-manager/supervisors
+GET    /company-manager/supervisors/{supervisor}
+POST   /company-manager/supervisors/invitations
+PATCH  /company-manager/supervisors/{supervisor}/activate
+PATCH  /company-manager/supervisors/{supervisor}/deactivate
+GET    /company-manager/reports
+```
+
+### Company (Legacy)
 
 ```
 GET    /companies/profile

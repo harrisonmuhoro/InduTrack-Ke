@@ -9,6 +9,7 @@ use App\Models\Placement;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use App\Notifications\ApplicationStatusUpdated;
+use App\Services\ApplicationDecisionService;
 
 class ApplicationController extends Controller
 {
@@ -20,6 +21,11 @@ class ApplicationController extends Controller
         ]);
 
         $student = Student::where('user_id', $request->user()->id)->firstOrFail();
+        $slot = AttachmentSlot::findOrFail($request->slot_id);
+
+        if ($slot->status !== 'open') {
+            return response()->json(['message' => 'This attachment slot is closed and not accepting applications.'], 422);
+        }
 
         // Prevent duplicate application for the same slot
         $existingApp = Application::where('student_id', $student->id)
@@ -52,26 +58,30 @@ class ApplicationController extends Controller
     public function studentApplications(Request $request)
     {
         $student = Student::where('user_id', $request->user()->id)->firstOrFail();
+        $slot = AttachmentSlot::findOrFail($request->slot_id);
+
+        if ($slot->status !== 'open') {
+            return response()->json(['message' => 'This attachment slot is closed and not accepting applications.'], 422);
+        }
         return response()->json($student->applications()->with('slot.company')->get());
     }
 
-    public function updateStatus(Request $request, $id)
+    public function updateStatus(Request $request, $id, ApplicationDecisionService $decisionService)
     {
         $request->validate(['status' => 'required|in:shortlisted,accepted,rejected']);
         $application = Application::with(['student.user', 'slot.company'])->findOrFail($id);
-        $user = $request->user();
 
         // Enforce policy — company owning slot may update; institution admin of student may update
         $this->authorize('updateStatus', $application);
 
-        $application->update(['status' => $request->status]);
+        $updated = $decisionService->decide(
+            $request->user(),
+            $application,
+            $request->status,
+            $request->ip()
+        );
 
-        // Send notification
-        if ($application->student?->user) {
-            $application->student->user->notify(new ApplicationStatusUpdated($application));
-        }
-
-        return response()->json($application);
+        return response()->json($updated);
     }
 
     public function generateOfferLetter(Request $request, $id)

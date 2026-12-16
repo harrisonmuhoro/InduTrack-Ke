@@ -4,6 +4,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\CompanyManager\CompanyManagerApplicantController;
+use App\Http\Controllers\CompanyManager\CompanyManagerDashboardController;
+use App\Http\Controllers\CompanyManager\CompanyManagerPlacementAssignmentController;
+use App\Http\Controllers\CompanyManager\CompanyManagerPlacementController;
+use App\Http\Controllers\CompanyManager\CompanyManagerProfileController;
+use App\Http\Controllers\CompanyManager\CompanyManagerReportController;
+use App\Http\Controllers\CompanyManager\CompanyManagerSlotController;
+use App\Http\Controllers\CompanyManager\CompanyManagerSupervisorController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\DocumentController;
@@ -107,6 +115,38 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
     // Slot creation: company manager and super_admin ONLY (not company_supervisor)
     Route::middleware('role:company,super_admin')->group(function () {
         Route::post('/companies/slots', [CompanyController::class, 'createSlot']);
+    });
+
+    // ── Company Manager Portal Routes (company role ONLY) ─────────────────────
+    Route::middleware('role:company')->prefix('company-manager')->group(function () {
+        Route::get('/dashboard', [CompanyManagerDashboardController::class, 'index']);
+
+        Route::get('/company', [CompanyManagerProfileController::class, 'show']);
+        Route::put('/company', [CompanyManagerProfileController::class, 'update']);
+
+        Route::get('/slots',                   [CompanyManagerSlotController::class, 'index']);
+        Route::post('/slots',                  [CompanyManagerSlotController::class, 'store']);
+        Route::get('/slots/{slot}',            [CompanyManagerSlotController::class, 'show']);
+        Route::put('/slots/{slot}',            [CompanyManagerSlotController::class, 'update']);
+        Route::patch('/slots/{slot}/close',    [CompanyManagerSlotController::class, 'close']);
+        Route::get('/slots/{slot}/applicants', [CompanyManagerSlotController::class, 'applicants']);
+
+        Route::get('/applicants',                        [CompanyManagerApplicantController::class, 'index']);
+        Route::get('/applicants/{application}',          [CompanyManagerApplicantController::class, 'show']);
+        Route::patch('/applicants/{application}/status', [CompanyManagerApplicantController::class, 'updateStatus']);
+
+        Route::get('/placements',                      [CompanyManagerPlacementController::class, 'index']);
+        Route::get('/placements/{placement}',          [CompanyManagerPlacementController::class, 'show']);
+        Route::put('/placements/{placement}/supervisor',    [CompanyManagerPlacementAssignmentController::class, 'assign']);
+        Route::delete('/placements/{placement}/supervisor', [CompanyManagerPlacementAssignmentController::class, 'unassign']);
+
+        Route::get('/supervisors',                         [CompanyManagerSupervisorController::class, 'index']);
+        Route::get('/supervisors/{supervisor}',            [CompanyManagerSupervisorController::class, 'show']);
+        Route::post('/supervisors/invitations',            [CompanyManagerSupervisorController::class, 'invite']);
+        Route::patch('/supervisors/{supervisor}/activate',   [CompanyManagerSupervisorController::class, 'activate']);
+        Route::patch('/supervisors/{supervisor}/deactivate', [CompanyManagerSupervisorController::class, 'deactivate']);
+
+        Route::get('/reports', [CompanyManagerReportController::class, 'index']);
     });
 
     // ── Supervisor Routes (Academic & Company Supervisors) ─────────────────────
