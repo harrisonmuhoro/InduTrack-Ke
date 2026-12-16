@@ -68,7 +68,8 @@ export default function LoginPage() {
     login(data);
 
     let route = '/student';
-    if (data.role === 'company_supervisor' || data.role === 'company') route = '/company';
+    if (data.role === 'company') route = '/company-manager';
+    if (data.role === 'company_supervisor') route = '/company';
     if (data.role === 'academic_supervisor') route = '/supervisor';
     if (data.role === 'institution_admin') route = '/institution';
     if (data.role === 'super_admin') route = '/superadmin';
