@@ -24,6 +24,24 @@ class CompanySupervisor extends Model
         return $query->where('is_active', true);
     }
 
+    public function activate(): bool
+    {
+        return $this->forceFill([
+            'is_active'      => true,
+            'deactivated_at' => null,
+            'deactivated_by' => null,
+        ])->save();
+    }
+
+    public function deactivate(User $actor): bool
+    {
+        return $this->forceFill([
+            'is_active'      => false,
+            'deactivated_at' => now(),
+            'deactivated_by' => $actor->id,
+        ])->save();
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

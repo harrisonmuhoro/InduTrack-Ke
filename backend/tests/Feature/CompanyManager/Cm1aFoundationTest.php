@@ -65,8 +65,8 @@ class Cm1aFoundationTest extends TestCase
         $this->assertTrue(Schema::hasTable('placement_supervisor_histories'));
         $this->assertTrue(Schema::hasTable('audit_logs'));
 
-        // Rollback the 4 CM-1A migrations
-        Artisan::call('migrate:rollback', ['--step' => 4]);
+        // Rollback the 5 CM-1A migrations
+        Artisan::call('migrate:rollback', ['--step' => 5]);
 
         $this->assertFalse(Schema::hasTable('audit_logs'));
         $this->assertFalse(Schema::hasTable('placement_supervisor_histories'));
@@ -247,5 +247,22 @@ class Cm1aFoundationTest extends TestCase
         $this->assertEquals($manager->id, $history->changedBy->id);
         $this->assertEquals('placement.supervisor_reassigned', $audit->action);
         $this->assertEquals($company->id, $audit->company_id);
+
+        // Retention: deleting referenced supervisor or placement must be restricted
+        $sup1Deleted = false;
+        try {
+            $sup1->delete();
+        } catch (QueryException $e) {
+            $sup1Deleted = true;
+        }
+        $this->assertTrue($sup1Deleted, 'Deleting a supervisor referenced in assignment history must be restricted.');
+
+        $placementDeleted = false;
+        try {
+            $placement->delete();
+        } catch (QueryException $e) {
+            $placementDeleted = true;
+        }
+        $this->assertTrue($placementDeleted, 'Deleting a placement referenced in assignment history must be restricted.');
     }
 }

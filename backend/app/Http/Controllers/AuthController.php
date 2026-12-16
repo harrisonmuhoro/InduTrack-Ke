@@ -37,7 +37,7 @@ class AuthController extends Controller
             DB::table('user_roles')->insert(['user_id' => $user->id, 'role_id' => $roleId]);
         }
 
-        Auth::login($user);
+        Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
         return response()->json([
@@ -80,22 +80,16 @@ class AuthController extends Controller
             ]);
         }
 
-        if (!$user->isAccountActive()) {
+        if (!$this->canAuthenticate($user)) {
             return response()->json([
-                'message' => 'Your account has been deactivated. Contact your administrator.',
-            ], 403);
-        }
-
-        if ($user->isCompanySupervisor() && !$user->isActiveCompanySupervisor()) {
-            return response()->json([
-                'message' => 'Your supervisor account is inactive or pending activation.',
+                'message' => 'Account is inactive or unavailable. Please contact your administrator.',
             ], 403);
         }
 
         // Discard any earlier partial challenge and rotate the session before
         // creating a new login state. A pending challenge is never an authenticated
         // session and cannot inherit another user's authenticated state.
-        Auth::logout();
+        Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
@@ -115,7 +109,7 @@ class AuthController extends Controller
             ]);
         }
 
-        Auth::login($user);
+        Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
         return response()->json([
@@ -130,6 +124,13 @@ class AuthController extends Controller
         [$user, $isPending] = $this->resolveTwoFactorUser($request);
         if (! $user) {
             return response()->json(['message' => 'A valid login challenge or authenticated session is required.'], 401);
+        }
+        if (! $this->canAuthenticate($user)) {
+            $request->session()->forget(['2fa:user:id', '2fa:started_at']);
+            if (! $isPending) {
+                Auth::guard('web')->logout();
+            }
+            return response()->json(['message' => 'Account is inactive or unavailable. Please contact your administrator.'], 403);
         }
 
         if ($isPending && (! $user->two_factor_enabled || $user->google2fa_secret)) {
@@ -165,6 +166,13 @@ class AuthController extends Controller
         if (! $user) {
             return response()->json(['message' => 'A valid login challenge or authenticated session is required.'], 401);
         }
+        if (! $this->canAuthenticate($user)) {
+            $request->session()->forget(['2fa:user:id', '2fa:started_at']);
+            if (! $isPending) {
+                Auth::guard('web')->logout();
+            }
+            return response()->json(['message' => 'Account is inactive or unavailable. Please contact your administrator.'], 403);
+        }
         if (! $user->google2fa_secret) {
             return response()->json(['message' => 'Set up an authenticator before verifying a code.'], 422);
         }
@@ -182,7 +190,7 @@ class AuthController extends Controller
         }
 
         if ($isPending) {
-            Auth::login($user);
+            Auth::guard('web')->login($user);
             $request->session()->forget(['2fa:user:id', '2fa:started_at']);
             $request->session()->regenerate();
         }
@@ -259,9 +267,25 @@ class AuthController extends Controller
         return response()->json(['message' => 'Logged out successfully']);
     }
 
+    private function canAuthenticate(User $user): bool
+    {
+        if (!$user->isAccountActive()) {
+            return false;
+        }
+
+        if ($user->isCompanySupervisor() && !$user->isCompany() && !$user->isSuperAdmin()) {
+            return $user->isActiveCompanySupervisor();
+        }
+
+        return true;
+    }
+
     public function profile(Request $request)
     {
         $user = $request->user();
+        if (!$this->canAuthenticate($user)) {
+            return response()->json(['message' => 'Account is inactive or unavailable. Please contact your administrator.'], 403);
+        }
         $role = DB::table('user_roles')
             ->join('roles', 'user_roles.role_id', '=', 'roles.id')
             ->where('user_roles.user_id', $user->id)

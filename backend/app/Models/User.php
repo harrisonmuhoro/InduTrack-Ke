@@ -155,10 +155,33 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * Global account active check (defaults to true if column is null/unloaded).
+     * Intentionally excluded from #[Fillable] so ordinary profile updates cannot mutate it.
      */
     public function isAccountActive(): bool
     {
         return ($this->is_active ?? true) === true;
+    }
+
+    /**
+     * Narrowly scoped trusted helper for global account activation.
+     */
+    public function activateAccount(): bool
+    {
+        return $this->forceFill([
+            'is_active' => true,
+            'deactivated_at' => null,
+        ])->save();
+    }
+
+    /**
+     * Narrowly scoped trusted helper for global account deactivation.
+     */
+    public function deactivateAccount(): bool
+    {
+        return $this->forceFill([
+            'is_active' => false,
+            'deactivated_at' => now(),
+        ])->save();
     }
 
     /**
