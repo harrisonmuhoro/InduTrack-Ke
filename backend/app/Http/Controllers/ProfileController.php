@@ -48,7 +48,11 @@ class ProfileController extends Controller
 
     public function show(Request $request): JsonResponse
     {
-        $user    = $request->user();
+        $user = $request->user();
+        if (!$user->passesActivationRequirements()) {
+            return response()->json(['message' => 'Account is inactive or unavailable.'], 403);
+        }
+
         $profile = ['user' => $user];
 
         if ($user->isStudent()) {
