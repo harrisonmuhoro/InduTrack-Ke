@@ -50,7 +50,8 @@
 
 ## 4. CI Workflow Results
 
-- Pushed to `feature/company-manager-portal` (see GitHub Actions workflow status below).
+- Pushed to `feature/company-manager-portal` (`9c7abf4`).
+- No GitHub Actions workflow run was triggered for `feature/company-manager-portal` because [.github/workflows/backend-tests.yml](file:///d:/wamp64/www/InduTrack/.github/workflows/backend-tests.yml) currently triggers only on pushes to `main` / `codex/**` and pull requests targeting `main` (verified via GitHub Actions API: 0 runs for `feature/company-manager-portal`).
 
 ---
 
