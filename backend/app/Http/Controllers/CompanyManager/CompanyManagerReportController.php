@@ -54,8 +54,7 @@ class CompanyManagerReportController extends Controller
             COUNT(*) as total_slots,
             SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) as open_slots,
             SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) as closed_slots,
-            COALESCE(SUM(capacity), 0) as total_capacity,
-            COALESCE(SUM(CASE WHEN has_stipend = 1 THEN COALESCE(stipend_amount, 0) * capacity ELSE 0 END), 0) as committed_stipend_budget
+            COALESCE(SUM(capacity), 0) as total_capacity
         ")->first();
 
         $appQuery = Application::query()
@@ -109,10 +108,19 @@ class CompanyManagerReportController extends Controller
             SUM(CASE WHEN company_supervisor_id IS NULL THEN 1 ELSE 0 END) as unassigned
         ")->first();
 
-        $opportunities = (clone $slotQuery)
+        $slotRows = (clone $slotQuery)
             ->withCount(['applications', 'acceptedApplications'])
             ->orderBy('department')
-            ->get()
+            ->get();
+
+        $committedCents = 0;
+        foreach ($slotRows as $slot) {
+            if ($slot->has_stipend && $slot->stipend_amount !== null) {
+                $committedCents += $this->decimalToCents((string) $slot->stipend_amount) * (int) $slot->capacity;
+            }
+        }
+
+        $opportunities = $slotRows
             ->map(fn ($slot) => [
                 'id'                 => $slot->id,
                 'department'         => $slot->department,
@@ -144,7 +152,7 @@ class CompanyManagerReportController extends Controller
                     'open'                     => (int) ($slotAgg->open_slots ?? 0),
                     'closed'                   => (int) ($slotAgg->closed_slots ?? 0),
                     'total_capacity'           => (int) ($slotAgg->total_capacity ?? 0),
-                    'committed_stipend_budget' => number_format((float) ($slotAgg->committed_stipend_budget ?? 0), 2, '.', ''),
+                    'committed_stipend_budget' => $this->centsToDecimalString($committedCents),
                 ],
                 'applications' => [
                     'total'       => (int) ($appAgg->total ?? 0),
@@ -165,5 +173,38 @@ class CompanyManagerReportController extends Controller
             'opportunities' => $opportunities,
             'supervisors'   => $supervisors,
         ]);
+    }
+
+    /**
+     * Convert a decimal string (e.g. "15000.50") to exact integer cents without float math.
+     */
+    private function decimalToCents(string $value): int
+    {
+        $raw = trim($value);
+        $negative = str_starts_with($raw, '-');
+        if ($negative || str_starts_with($raw, '+')) {
+            $raw = substr($raw, 1);
+        }
+
+        $parts = explode('.', $raw, 2);
+        $whole = (int) (preg_replace('/[^0-9]/', '', $parts[0]) ?: '0');
+        $frac = isset($parts[1]) ? preg_replace('/[^0-9]/', '', $parts[1]) : '';
+        $cents = (int) str_pad(substr($frac, 0, 2), 2, '0');
+
+        $total = ($whole * 100) + $cents;
+        return $negative ? -$total : $total;
+    }
+
+    /**
+     * Format exact integer cents into a 2-decimal string without float conversion.
+     */
+    private function centsToDecimalString(int $totalCents): string
+    {
+        $negative = $totalCents < 0;
+        $abs = abs($totalCents);
+        $whole = intdiv($abs, 100);
+        $cents = str_pad((string) ($abs % 100), 2, '0', STR_PAD_LEFT);
+
+        return ($negative ? '-' : '') . $whole . '.' . $cents;
     }
 }

@@ -73,9 +73,12 @@ All routes are protected by `auth:sanctum` and `role:company` middleware (which 
    - This rule is explicitly covered by `Cm1bApiTest`. If business requirements intend for closing an opportunity to stop *new applications only* while still allowing managers to accept pre-existing pending applicants, an explicit product decision should be made before altering this rule.
 4. **MySQL 8 / InnoDB Concurrency Verification**:
    - `backend/config/database.php` sets `'engine' => env('DB_ENGINE', 'InnoDB')` so MySQL tables use InnoDB row-level locking and transactions rather than defaulting to MyISAM.
-   - Added `Tests\Feature\CompanyManager\Cm1bMySqlConcurrencyTest` (4 tests) verifying real concurrent InnoDB `SELECT ... FOR UPDATE` behavior across separate PHP processes for: capacity=1 acceptance race, capacity reduction vs. acceptance race, slot closure vs. `apply()` race, and transaction rollback on audit failure.
+   - Added `Tests\Feature\CompanyManager\Cm1bMySqlConcurrencyTest` (4 tests) using a deterministic file-based readiness/go synchronization barrier (`runWithBarrier`) across separate PHP processes to verify concurrent InnoDB `SELECT ... FOR UPDATE` behavior for: capacity=1 acceptance race, capacity reduction vs. acceptance race, slot closure vs. `apply()` race, and transaction rollback on audit failure.
    - Added a `mysql-concurrency-tests` job to `.github/workflows/backend-tests.yml` running against `mysql:8.0`.
-5. **Scope Cleanup**:
+5. **Financial Precision (`CompanyManagerReportController`)**:
+   - Removed `(float)` conversion on `committed_stipend_budget`. Computed budget totals using exact fixed-point integer-cent arithmetic (`decimalToCents` / `centsToDecimalString`) so neither PHP float64 nor SQLite `REAL` introduces rounding errors.
+   - Added `test_reports_preserve_exact_decimal_precision_without_float_rounding` in `Cm1bApiTest.php` (`99999999.99 * 1000000 + 0.10 + 0.20 = "99999999990000.30"`).
+6. **Scope Cleanup**:
    - Reverted unrelated changes to root `README.md`.
 
 ---
@@ -84,12 +87,12 @@ All routes are protected by `auth:sanctum` and `role:company` middleware (which 
 
 | Check | Result | Details |
 |---|---|---|
-| `php artisan test tests/Feature/CompanyManager/Cm1bMySqlConcurrencyTest.php` (MySQL InnoDB) | **Passed** | **4 passed / 4** (7 assertions) |
-| `php artisan test` (SQLite) | **Passed** | **172 passed / 172** (658 assertions; 4 MySQL-only tests skipped on SQLite) |
+| `php artisan test tests/Feature/CompanyManager/Cm1bMySqlConcurrencyTest.php` (MySQL InnoDB) | **Passed** | **4 passed / 4** (10 assertions, deterministic process barrier) |
+| `php artisan test` (SQLite) | **Passed** | **173 passed / 173** (660 assertions; 4 MySQL-only tests skipped on SQLite) |
 | `composer validate --strict` | **Passed** | `./composer.json is valid` |
 | `npm run lint -- src/` | **Passed** | 0 errors, 42 warnings |
 | `npm test` (Vitest) | **Passed** | **3 passed / 3** |
-| `npm run build` (Vite) | **Passed** | Built in 6.02s |
+| `npm run build` (Vite) | **Passed** | Built in 4.40s |
 
 ---
 

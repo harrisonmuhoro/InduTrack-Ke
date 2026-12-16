@@ -87,6 +87,80 @@ class Cm1bMySqlConcurrencyTest extends TestCase
         ]), 'is_scalar');
     }
 
+    /**
+     * Launch two PHP worker scripts behind a deterministic readiness/go barrier so both
+     * processes finish bootstrapping Laravel and enter their DB transaction simultaneously.
+     *
+     * @return array{0: array{code: int, out: string}, 1: array{code: int, out: string}}
+     */
+    private function runWithBarrier(string $code1, array $args1, string $code2, array $args2): array
+    {
+        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'indutrack_barrier_' . bin2hex(random_bytes(6));
+        mkdir($dir, 0777, true);
+
+        $ready1 = $dir . DIRECTORY_SEPARATOR . 'ready_1';
+        $ready2 = $dir . DIRECTORY_SEPARATOR . 'ready_2';
+        $goFile = $dir . DIRECTORY_SEPARATOR . 'go';
+        $f1 = $dir . DIRECTORY_SEPARATOR . 'w1.php';
+        $f2 = $dir . DIRECTORY_SEPARATOR . 'w2.php';
+
+        $wrap = static function (string $body, string $readyPath, string $goPath): string {
+            $readyEsc = var_export($readyPath, true);
+            $goEsc = var_export($goPath, true);
+
+            return "<?php\n"
+                . "require 'vendor/autoload.php';\n"
+                . "\$app = require 'bootstrap/app.php';\n"
+                . "\$app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();\n"
+                . "file_put_contents({$readyEsc}, '1');\n"
+                . "\$deadline = microtime(true) + 15.0;\n"
+                . "while (!file_exists({$goEsc})) {\n"
+                . "    if (microtime(true) > \$deadline) { fwrite(STDERR, 'Barrier timeout'); exit(2); }\n"
+                . "    usleep(1000);\n"
+                . "}\n"
+                . $body;
+        };
+
+        file_put_contents($f1, $wrap($code1, $ready1, $goFile));
+        file_put_contents($f2, $wrap($code2, $ready2, $goFile));
+
+        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $env = $this->mysqlChildEnv();
+
+        $p1 = proc_open(array_merge([PHP_BINARY, $f1], array_map('strval', $args1)), $descriptors, $pipes1, base_path(), $env);
+        $p2 = proc_open(array_merge([PHP_BINARY, $f2], array_map('strval', $args2)), $descriptors, $pipes2, base_path(), $env);
+
+        $deadline = microtime(true) + 20.0;
+        while ((!file_exists($ready1) || !file_exists($ready2)) && microtime(true) < $deadline) {
+            usleep(2000);
+        }
+
+        $this->assertTrue(file_exists($ready1) && file_exists($ready2), 'Both worker processes must reach the readiness barrier before release.');
+
+        // Release both processes simultaneously
+        file_put_contents($goFile, '1');
+
+        $out1 = (string) stream_get_contents($pipes1[1]);
+        $out2 = (string) stream_get_contents($pipes2[1]);
+        fclose($pipes1[0]); fclose($pipes1[1]); fclose($pipes1[2]);
+        fclose($pipes2[0]); fclose($pipes2[1]); fclose($pipes2[2]);
+
+        $codeExit1 = proc_close($p1);
+        $codeExit2 = proc_close($p2);
+
+        @unlink($f1);
+        @unlink($f2);
+        @unlink($ready1);
+        @unlink($ready2);
+        @unlink($goFile);
+        @rmdir($dir);
+
+        return [
+            ['code' => $codeExit1, 'out' => $out1],
+            ['code' => $codeExit2, 'out' => $out2],
+        ];
+    }
+
     public function test_mysql_innodb_concurrent_acceptance_enforces_capacity_one(): void
     {
         // Commit setup outside RefreshDatabase transaction so child processes see rows
@@ -101,10 +175,7 @@ class Cm1bMySqlConcurrencyTest extends TestCase
         $app1 = Application::create(['student_id' => $s1->id, 'slot_id' => $slot->id, 'status' => 'submitted']);
         $app2 = Application::create(['student_id' => $s2->id, 'slot_id' => $slot->id, 'status' => 'submitted']);
 
-        $workerCode = <<<'PHP'
-require 'vendor/autoload.php';
-$app = require 'bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $workerBody = <<<'PHP'
 try {
     $manager = App\Models\User::findOrFail((int) $argv[1]);
     $application = App\Models\Application::findOrFail((int) $argv[2]);
@@ -116,25 +187,15 @@ try {
     exit(1);
 }
 PHP;
-        $workerFile = tempnam(sys_get_temp_dir(), 'mysql_acc_') . '.php';
-        file_put_contents($workerFile, "<?php\n" . $workerCode);
 
-        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $env = $this->mysqlChildEnv();
+        [$r1, $r2] = $this->runWithBarrier(
+            $workerBody,
+            [$manager->id, $app1->id],
+            $workerBody,
+            [$manager->id, $app2->id]
+        );
 
-        $p1 = proc_open([PHP_BINARY, $workerFile, (string) $manager->id, (string) $app1->id], $descriptors, $pipes1, base_path(), $env);
-        $p2 = proc_open([PHP_BINARY, $workerFile, (string) $manager->id, (string) $app2->id], $descriptors, $pipes2, base_path(), $env);
-
-        $out1 = stream_get_contents($pipes1[1]);
-        $out2 = stream_get_contents($pipes2[1]);
-        fclose($pipes1[0]); fclose($pipes1[1]); fclose($pipes1[2]);
-        fclose($pipes2[0]); fclose($pipes2[1]); fclose($pipes2[2]);
-
-        $code1 = proc_close($p1);
-        $code2 = proc_close($p2);
-        @unlink($workerFile);
-
-        $this->assertSame(1, ($code1 === 0 ? 1 : 0) + ($code2 === 0 ? 1 : 0), "Out1={$out1} Out2={$out2}");
+        $this->assertSame(1, ($r1['code'] === 0 ? 1 : 0) + ($r2['code'] === 0 ? 1 : 0), "Out1={$r1['out']} Out2={$r2['out']}");
         $this->assertSame(1, Application::where('slot_id', $slot->id)->where('status', 'accepted')->count());
     }
 
@@ -151,10 +212,7 @@ PHP;
         Application::create(['student_id' => $s1->id, 'slot_id' => $slot->id, 'status' => 'accepted']);
         $app2 = Application::create(['student_id' => $s2->id, 'slot_id' => $slot->id, 'status' => 'submitted']);
 
-        $acceptCode = <<<'PHP'
-require 'vendor/autoload.php';
-$app = require 'bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $acceptBody = <<<'PHP'
 try {
     $manager = App\Models\User::findOrFail((int) $argv[1]);
     $application = App\Models\Application::findOrFail((int) $argv[2]);
@@ -164,10 +222,7 @@ try {
     exit(1);
 }
 PHP;
-        $reduceCode = <<<'PHP'
-require 'vendor/autoload.php';
-$app = require 'bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $reduceBody = <<<'PHP'
 try {
     $manager = App\Models\User::findOrFail((int) $argv[1]);
     $slotId = (int) $argv[2];
@@ -183,24 +238,13 @@ try {
     exit(1);
 }
 PHP;
-        $f1 = tempnam(sys_get_temp_dir(), 'm_acc_') . '.php';
-        $f2 = tempnam(sys_get_temp_dir(), 'm_red_') . '.php';
-        file_put_contents($f1, "<?php\n" . $acceptCode);
-        file_put_contents($f2, "<?php\n" . $reduceCode);
 
-        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $env = $this->mysqlChildEnv();
-
-        $p1 = proc_open([PHP_BINARY, $f1, (string) $manager->id, (string) $app2->id], $descriptors, $pipes1, base_path(), $env);
-        $p2 = proc_open([PHP_BINARY, $f2, (string) $manager->id, (string) $slot->id], $descriptors, $pipes2, base_path(), $env);
-
-        fclose($pipes1[0]); fclose($pipes1[1]); fclose($pipes1[2]);
-        fclose($pipes2[0]); fclose($pipes2[1]); fclose($pipes2[2]);
-
-        proc_close($p1);
-        proc_close($p2);
-        @unlink($f1);
-        @unlink($f2);
+        $this->runWithBarrier(
+            $acceptBody,
+            [$manager->id, $app2->id],
+            $reduceBody,
+            [$manager->id, $slot->id]
+        );
 
         $slot->refresh();
         $acceptedCount = Application::where('slot_id', $slot->id)->where('status', 'accepted')->count();
@@ -217,10 +261,7 @@ PHP;
         $instId = DB::table('institutions')->insertGetId(['name' => 'UoN', 'domain' => fake()->unique()->domainName(), 'created_at' => now(), 'updated_at' => now()]);
         $student = $this->createStudent($instId, 'MYSQL/020/2026');
 
-        $closeCode = <<<'PHP'
-require 'vendor/autoload.php';
-$app = require 'bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $closeBody = <<<'PHP'
 $manager = App\Models\User::findOrFail((int) $argv[1]);
 $slotId = (int) $argv[2];
 Laravel\Sanctum\Sanctum::actingAs($manager);
@@ -229,10 +270,7 @@ $req->setUserResolver(fn () => $manager);
 $res = app(App\Http\Controllers\CompanyManager\CompanyManagerSlotController::class)->close($req, $slotId);
 exit($res->getStatusCode() === 200 ? 0 : 1);
 PHP;
-        $applyCode = <<<'PHP'
-require 'vendor/autoload.php';
-$app = require 'bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $applyBody = <<<'PHP'
 try {
     $studentUser = App\Models\User::findOrFail((int) $argv[1]);
     $slotId = (int) $argv[2];
@@ -245,24 +283,13 @@ try {
     exit(1);
 }
 PHP;
-        $f1 = tempnam(sys_get_temp_dir(), 'm_cls_') . '.php';
-        $f2 = tempnam(sys_get_temp_dir(), 'm_app_') . '.php';
-        file_put_contents($f1, "<?php\n" . $closeCode);
-        file_put_contents($f2, "<?php\n" . $applyCode);
 
-        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $env = $this->mysqlChildEnv();
-
-        $p1 = proc_open([PHP_BINARY, $f1, (string) $manager->id, (string) $slot->id], $descriptors, $pipes1, base_path(), $env);
-        $p2 = proc_open([PHP_BINARY, $f2, (string) $student->user_id, (string) $slot->id], $descriptors, $pipes2, base_path(), $env);
-
-        fclose($pipes1[0]); fclose($pipes1[1]); fclose($pipes1[2]);
-        fclose($pipes2[0]); fclose($pipes2[1]); fclose($pipes2[2]);
-
-        proc_close($p1);
-        proc_close($p2);
-        @unlink($f1);
-        @unlink($f2);
+        $this->runWithBarrier(
+            $closeBody,
+            [$manager->id, $slot->id],
+            $applyBody,
+            [$student->user_id, $slot->id]
+        );
 
         // Slot must be closed now, and any subsequent apply() MUST fail
         $this->assertSame('closed', $slot->fresh()->status);

@@ -561,4 +561,45 @@ PHP;
         $this->getJson("/api/company-manager/reports?company_supervisor_id={$supB->id}")
             ->assertStatus(404);
     }
+
+    public function test_reports_preserve_exact_decimal_precision_without_float_rounding(): void
+    {
+        $company = Company::create(['name' => 'Decimal Co', 'email' => 'dec@test.ke', 'is_verified' => true]);
+        $manager = $this->createUserWithRoles(['company'], ['company_id' => $company->id]);
+
+        // Values that expose IEEE-754 float64 precision loss:
+        // 99999999.99 * 1000000 = 99999999990000.00
+        // + 0.10 * 1 + 0.20 * 1 = 99999999990000.30 (float64 loses the .30 cents)
+        AttachmentSlot::create([
+            'company_id'     => $company->id,
+            'department'     => 'Treasury',
+            'capacity'       => 1000000,
+            'has_stipend'    => true,
+            'stipend_amount' => '99999999.99',
+            'status'         => 'open',
+        ]);
+        AttachmentSlot::create([
+            'company_id'     => $company->id,
+            'department'     => 'Audit',
+            'capacity'       => 1,
+            'has_stipend'    => true,
+            'stipend_amount' => '0.10',
+            'status'         => 'open',
+        ]);
+        AttachmentSlot::create([
+            'company_id'     => $company->id,
+            'department'     => 'Risk',
+            'capacity'       => 1,
+            'has_stipend'    => true,
+            'stipend_amount' => '0.20',
+            'status'         => 'open',
+        ]);
+
+        Sanctum::actingAs($manager);
+
+        $response = $this->getJson('/api/company-manager/reports')
+            ->assertOk();
+
+        $this->assertSame('99999999990000.30', $response->json('summary.slots.committed_stipend_budget'));
+    }
 }
