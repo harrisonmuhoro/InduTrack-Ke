@@ -52,7 +52,7 @@ class EvaluationPolicy
         }
 
         if ($evaluatorType === 'company_supervisor') {
-            return $user->isCompanySupervisor()
+            return $user->isActiveCompanySupervisor()
                 && $placement->company_supervisor_id === $user->companySupervisor?->id;
         }
 

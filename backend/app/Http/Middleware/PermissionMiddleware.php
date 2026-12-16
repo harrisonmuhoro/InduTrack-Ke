@@ -21,6 +21,10 @@ class PermissionMiddleware
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
+        if (!$user->passesActivationRequirements()) {
+            return response()->json(['message' => 'Forbidden. Account or supervisor status is inactive.'], 403);
+        }
+
         if ($user->isSuperAdmin()) {
             return $next($request);
         }

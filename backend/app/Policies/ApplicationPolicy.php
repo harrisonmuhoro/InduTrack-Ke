@@ -22,7 +22,7 @@ class ApplicationPolicy
         }
 
         // Company hosting the slot
-        if (($user->isCompany() || $user->isCompanySupervisor()) && $application->slot) {
+        if (($user->isCompany() || $user->isActiveCompanySupervisor()) && $application->slot) {
             return $application->slot->company_id === $user->getCompanyId();
         }
 
@@ -70,7 +70,7 @@ class ApplicationPolicy
             return true;
         }
 
-        if (($user->isCompany() || $user->isCompanySupervisor()) && $application->slot) {
+        if (($user->isCompany() || $user->isActiveCompanySupervisor()) && $application->slot) {
             return $application->slot->company_id === $user->getCompanyId();
         }
 

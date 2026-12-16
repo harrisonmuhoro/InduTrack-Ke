@@ -27,6 +27,9 @@ class SupervisorController extends Controller
 
         // Company supervisor
         if ($user->isCompanySupervisor()) {
+            if (!$user->isActiveCompanySupervisor()) {
+                return response()->json(['message' => 'Supervisor account is inactive.'], 403);
+            }
             $companySupervisor = CompanySupervisor::where('user_id', $user->id)->first();
             if ($companySupervisor) {
                 $placements = Placement::with('student.user', 'company', 'weeklyLogs')

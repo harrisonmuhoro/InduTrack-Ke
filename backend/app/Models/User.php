@@ -31,6 +31,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
+            'deactivated_at' => 'datetime',
         ];
     }
 
@@ -149,6 +151,69 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isCompany(): bool
     {
         return $this->hasRole('company');
+    }
+
+    /**
+     * Global account active check (defaults to true if column is null/unloaded).
+     * Intentionally excluded from #[Fillable] so ordinary profile updates cannot mutate it.
+     */
+    public function isAccountActive(): bool
+    {
+        return ($this->is_active ?? true) === true;
+    }
+
+    /**
+     * Narrowly scoped trusted helper for global account activation.
+     */
+    public function activateAccount(): bool
+    {
+        return $this->forceFill([
+            'is_active' => true,
+            'deactivated_at' => null,
+        ])->save();
+    }
+
+    /**
+     * Narrowly scoped trusted helper for global account deactivation.
+     */
+    public function deactivateAccount(): bool
+    {
+        return $this->forceFill([
+            'is_active' => false,
+            'deactivated_at' => now(),
+        ])->save();
+    }
+
+    /**
+     * Supervisor-specific active check: requires global account active,
+     * company_supervisor role, and an active company_supervisors record.
+     */
+    public function isActiveCompanySupervisor(): bool
+    {
+        if (!$this->isAccountActive() || !$this->isCompanySupervisor()) {
+            return false;
+        }
+
+        $supervisor = $this->companySupervisor;
+        return $supervisor !== null && ($supervisor->is_active ?? true) === true;
+    }
+
+    /**
+     * Centralized activation check enforced across auth and middleware.
+     * Any user holding the company_supervisor role must have an active
+     * supervisor record regardless of any additional roles on the account.
+     */
+    public function passesActivationRequirements(): bool
+    {
+        if (!$this->isAccountActive()) {
+            return false;
+        }
+
+        if ($this->isCompanySupervisor()) {
+            return $this->isActiveCompanySupervisor();
+        }
+
+        return true;
     }
 
     /**

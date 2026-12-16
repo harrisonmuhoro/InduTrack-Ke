@@ -33,8 +33,8 @@ class StudentPolicy
                 ->exists();
         }
 
-        // Company supervisor assigned to one of student's placements
-        if ($user->isCompanySupervisor() && $user->companySupervisor) {
+        // Company supervisor assigned to one of student's placements (must be active)
+        if ($user->isActiveCompanySupervisor() && $user->companySupervisor) {
             return $student->placements()
                 ->where('company_supervisor_id', $user->companySupervisor->id)
                 ->exists();

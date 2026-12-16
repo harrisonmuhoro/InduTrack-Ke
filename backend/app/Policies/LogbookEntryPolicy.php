@@ -28,8 +28,8 @@ class LogbookEntryPolicy
             return true;
         }
 
-        // Assigned company supervisor
-        if ($user->isCompanySupervisor() && $placement->company_supervisor_id === $user->companySupervisor?->id) {
+        // Assigned company supervisor (must be active)
+        if ($user->isActiveCompanySupervisor() && $placement->company_supervisor_id === $user->companySupervisor?->id) {
             return true;
         }
 
