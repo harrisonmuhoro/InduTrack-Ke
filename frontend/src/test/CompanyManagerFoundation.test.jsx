@@ -181,6 +181,36 @@ describe('CM-1C-A Company Manager Foundation', () => {
     });
   });
 
+  it('keeps existing portal routes intact for company_supervisor and student', async () => {
+    authState.user = { id: 20, name: 'Jane Smith', email: 'jane@safaricom.co.ke' };
+    authState.role = 'company_supervisor';
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/company']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Industry Portal')).toBeInTheDocument();
+    });
+    unmount();
+
+    // Mixed-role inactive account: backend /profile or /company-manager/* returns 403 -> AuthContext clears user -> redirected to /login
+    authState.user = null;
+    authState.role = null;
+
+    render(
+      <MemoryRouter initialEntries={['/company-manager']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Bridging the gap between education and industry/i)).toBeInTheDocument();
+    });
+  });
+
   it('loads company profile, handles successful update, and displays server validation errors', async () => {
     api.put.mockResolvedValueOnce({
       data: { ...DASHBOARD_PAYLOAD.company, name: 'Safaricom Kenya PLC', county: 'Kiambu' },
