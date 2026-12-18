@@ -14,6 +14,12 @@ import CompanyEvaluationForm from './pages/company/CompanyEvaluationForm';
 import CompanyManagerLayout from './pages/company-manager/CompanyManagerLayout';
 import CompanyManagerDashboard from './pages/company-manager/CompanyManagerDashboard';
 import CompanyManagerProfile from './pages/company-manager/CompanyManagerProfile';
+import CompanyManagerOpportunities from './pages/company-manager/CompanyManagerOpportunities';
+import CompanyManagerApplicants from './pages/company-manager/CompanyManagerApplicants';
+import CompanyManagerPlacements from './pages/company-manager/CompanyManagerPlacements';
+import CompanyManagerSupervisors from './pages/company-manager/CompanyManagerSupervisors';
+import CompanyManagerAssignments from './pages/company-manager/CompanyManagerAssignments';
+import CompanyManagerReports from './pages/company-manager/CompanyManagerReports';
 import RoleRouteGuard from './components/RoleRouteGuard';
 import SupervisorLayout from './pages/supervisor/SupervisorLayout';
 import SupervisorOverview from './pages/supervisor/SupervisorOverview';
@@ -34,6 +40,7 @@ import MessagesPage from './pages/MessagesPage';
 import ProfilePage from './pages/ProfilePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import SupervisorInvitationAcceptance from './pages/SupervisorInvitationAcceptance';
 
 function App() {
   return (
@@ -41,6 +48,7 @@ function App() {
       <Route path="/" element={<LoginPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/supervisor/accept-invitation" element={<SupervisorInvitationAcceptance />} />
       <Route path="/student" element={<StudentLayout />}>
         <Route index element={<StudentOverview />} />
         <Route path="logbook" element={<StudentLogbook />} />
@@ -64,6 +72,12 @@ function App() {
         }
       >
         <Route index element={<CompanyManagerDashboard />} />
+        <Route path="opportunities" element={<CompanyManagerOpportunities />} />
+        <Route path="applicants" element={<CompanyManagerApplicants />} />
+        <Route path="placements" element={<CompanyManagerPlacements />} />
+        <Route path="supervisors" element={<CompanyManagerSupervisors />} />
+        <Route path="assignments" element={<CompanyManagerAssignments />} />
+        <Route path="reports" element={<CompanyManagerReports />} />
         <Route path="profile" element={<CompanyManagerProfile />} />
       </Route>
       <Route path="/supervisor" element={<SupervisorLayout />}>

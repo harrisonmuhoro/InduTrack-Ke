@@ -132,20 +132,34 @@ class CompanyManagerReportController extends Controller
 
         $supervisors = CompanySupervisor::where('company_id', $company->id)
             ->with('user:id,name,email')
-            ->withCount(['placements', 'activePlacements'])
             ->get()
-            ->map(fn ($sup) => [
+            ->map(function ($sup) use ($placementQuery) {
+                $counts = (clone $placementQuery)
+                    ->where('company_supervisor_id', $sup->id)
+                    ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active")
+                    ->first();
+
+                return [
                 'id'                      => $sup->id,
                 'name'                    => $sup->user?->name,
                 'email'                   => $sup->user?->email,
                 'department'              => $sup->department,
                 'is_active'               => (bool) $sup->is_active,
-                'total_placements_count'  => (int) $sup->placements_count,
-                'active_placements_count' => (int) $sup->active_placements_count,
-            ]);
+                'total_placements_count'  => (int) ($counts->total ?? 0),
+                'active_placements_count' => (int) ($counts->active ?? 0),
+                ];
+            });
 
         return response()->json([
             'filters' => $validated,
+            'filter_scopes' => [
+                'from_date' => ['applications', 'placements', 'supervisor_workload'],
+                'to_date' => ['applications', 'placements', 'supervisor_workload'],
+                'status' => ['placements', 'supervisor_workload'],
+                'company_supervisor_id' => ['placements', 'supervisor_workload'],
+                'slot_id' => ['slots', 'applications'],
+                'period_id' => ['slots', 'applications', 'placements', 'supervisor_workload'],
+            ],
             'summary' => [
                 'slots' => [
                     'total'                    => (int) ($slotAgg->total_slots ?? 0),

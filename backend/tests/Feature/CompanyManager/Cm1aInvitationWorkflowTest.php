@@ -99,6 +99,49 @@ class Cm1aInvitationWorkflowTest extends TestCase
         $this->service->accept($plainToken, 'AnotherPass#2026');
     }
 
+    public function test_public_acceptance_endpoint_completes_invitation_onboarding(): void
+    {
+        Notification::fake();
+
+        $company = Company::create(['name' => 'Endpoint Co', 'email' => 'hr@endpoint.ke', 'is_verified' => true]);
+        $manager = $this->createUserWithRole('company', ['company_id' => $company->id]);
+        $issued = $this->service->invite($manager, 'Endpoint Supervisor', 'endpoint.sup@company.ke', 'Operations');
+
+        $response = $this->postJson('/api/auth/supervisor-invitations/accept', [
+            'token'                 => $issued['plain_token'],
+            'name'                  => 'Endpoint Supervisor',
+            'password'              => 'StrongPass#2026',
+            'password_confirmation' => 'StrongPass#2026',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('message', 'Invitation accepted. You can now sign in as an Industry Supervisor.')
+            ->assertJsonPath('supervisor.department', 'Operations');
+
+        $this->assertDatabaseHas('company_supervisor_invitations', [
+            'id' => $issued['invitation']->id,
+        ]);
+        $this->assertNotNull($issued['invitation']->fresh()->accepted_at);
+    }
+
+    public function test_manager_can_resend_an_unaccepted_invitation_and_previous_link_is_revoked(): void
+    {
+        Notification::fake();
+
+        $company = Company::create(['name' => 'Resend Co', 'email' => 'hr@resend.ke', 'is_verified' => true]);
+        $manager = $this->createUserWithRole('company', ['company_id' => $company->id]);
+        $issued = $this->service->invite($manager, 'Resend Supervisor', 'resend.sup@company.ke', 'Operations');
+
+        \Laravel\Sanctum\Sanctum::actingAs($manager);
+        $response = $this->patchJson("/api/company-manager/supervisor-invitations/{$issued['invitation']->id}/resend");
+
+        $response->assertCreated()
+            ->assertJsonPath('message', 'Supervisor invitation resent successfully.')
+            ->assertJsonPath('invitation.email', 'resend.sup@company.ke');
+        $this->assertNotNull($issued['invitation']->fresh()->revoked_at);
+        $this->assertDatabaseCount('company_supervisor_invitations', 2);
+    }
+
     public function test_expired_and_revoked_invitations_are_rejected_and_do_not_activate_account(): void
     {
         Notification::fake();
@@ -182,13 +225,16 @@ class Cm1aInvitationWorkflowTest extends TestCase
     {
         Notification::fake();
 
-        $dbPath = tempnam(sys_get_temp_dir(), 'indutrack_concurrent_') . '.sqlite';
-        touch($dbPath);
+        $useMysql = env('CM_INVITATION_CONCURRENCY_DB') === 'mysql';
+        $dbPath = $useMysql ? null : tempnam(sys_get_temp_dir(), 'indutrack_concurrent_') . '.sqlite';
+        if ($dbPath) {
+            touch($dbPath);
+        }
 
         try {
             $env = [
-                'DB_CONNECTION' => 'sqlite',
-                'DB_DATABASE' => $dbPath,
+                'DB_CONNECTION' => $useMysql ? 'mysql' : 'sqlite',
+                'DB_DATABASE' => $useMysql ? env('DB_DATABASE') : $dbPath,
             ];
             $procEnv = array_filter(array_merge($_ENV, $_SERVER, $env), 'is_scalar');
 
@@ -261,7 +307,9 @@ PHP;
             $successCount = ($code1 === 0 ? 1 : 0) + ($code2 === 0 ? 1 : 0);
             $this->assertSame(1, $successCount, "Expected exactly 1 concurrent acceptance to succeed. Out1={$out1} Out2={$out2}");
         } finally {
-            @unlink($dbPath);
+            if ($dbPath) {
+                @unlink($dbPath);
+            }
         }
     }
 }

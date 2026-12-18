@@ -2,7 +2,7 @@ name: Backend tests
 
 on:
   push:
-    branches: [main, "codex/**", feature/company-manager-portal, feature/company-manager-api, feature/company-manager-frontend]
+    branches: [main, "codex/**", feature/company-manager-portal, feature/company-manager-api, feature/company-manager-frontend, feature/company-manager-frontend-modules]
   pull_request:
     branches: [main]
 
@@ -83,6 +83,17 @@ jobs:
           DB_USERNAME: root
           DB_PASSWORD: root
         run: php artisan test tests/Feature/CompanyManager/Cm1bMySqlConcurrencyTest.php
+
+      - name: Run MySQL invitation acceptance concurrency test
+        env:
+          CM_INVITATION_CONCURRENCY_DB: mysql
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: indutrack_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+        run: php artisan test tests/Feature/CompanyManager/Cm1aInvitationWorkflowTest.php --filter=test_single_use_acceptance_under_concurrent_processes
 
   frontend-checks:
     runs-on: ubuntu-latest
