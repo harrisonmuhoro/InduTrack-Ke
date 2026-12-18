@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\Company;
 use App\Models\CompanySupervisor;
 use App\Models\InstitutionSupervisor;
+use App\Models\User;
 
 /**
  * ProfileController
@@ -53,7 +54,17 @@ class ProfileController extends Controller
             return response()->json(['message' => 'Account is inactive or unavailable.'], 403);
         }
 
-        $profile = ['user' => $user];
+        $rawRole = DB::table('user_roles')
+            ->join('roles', 'user_roles.role_id', '=', 'roles.id')
+            ->where('user_roles.user_id', $user->id)
+            ->value('roles.name');
+        $canonicalRole = $rawRole ? User::canonicalRoleName($rawRole) : null;
+
+        $profile = [
+            'user' => $user,
+            'role' => $canonicalRole,
+            'context' => $this->resolveUserContext($user, $canonicalRole),
+        ];
 
         if ($user->isStudent()) {
             $profile['student'] = Student::where('user_id', $user->id)->first();
@@ -350,8 +361,35 @@ class ProfileController extends Controller
      * Resolve the InstitutionSupervisor record for the authenticated academic supervisor.
      * Uses ONLY the institution_supervisors.user_id relationship.
      */
-    private function resolveInstitutionSupervisor(\App\Models\User $user): ?InstitutionSupervisor
+    private function resolveInstitutionSupervisor(User $user): ?InstitutionSupervisor
     {
         return InstitutionSupervisor::where('user_id', $user->id)->first();
+    }
+
+    /**
+     * Resolve the display context string consistent with AuthController login responses.
+     */
+    private function resolveUserContext(User $user, ?string $canonicalRole): string
+    {
+        if ($canonicalRole === 'student') {
+            $student = Student::with('institution')->where('user_id', $user->id)->first();
+            return $user->name . ' (' . ($student->institution->name ?? 'Unknown Institution') . ')';
+        }
+
+        if ($canonicalRole === 'company_supervisor') {
+            $sup = CompanySupervisor::with('company')->where('user_id', $user->id)->first();
+            return $user->name . ' (' . ($sup->company->name ?? 'Unknown Company') . ')';
+        }
+
+        if ($canonicalRole === 'institution_admin') {
+            return $user->name . ' (' . ($user->institution->name ?? 'Unknown Institution') . ')';
+        }
+
+        if ($canonicalRole === 'academic_supervisor') {
+            $sup = InstitutionSupervisor::with('institution')->where('user_id', $user->id)->first();
+            return $user->name . ' (' . ($sup->institution->name ?? 'University of Nairobi') . ')';
+        }
+
+        return $user->name;
     }
 }
