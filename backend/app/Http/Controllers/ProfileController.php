@@ -54,11 +54,7 @@ class ProfileController extends Controller
             return response()->json(['message' => 'Account is inactive or unavailable.'], 403);
         }
 
-        $rawRole = DB::table('user_roles')
-            ->join('roles', 'user_roles.role_id', '=', 'roles.id')
-            ->where('user_roles.user_id', $user->id)
-            ->value('roles.name');
-        $canonicalRole = $rawRole ? User::canonicalRoleName($rawRole) : null;
+        $canonicalRole = $user->resolvePrimaryRole();
 
         $profile = [
             'user' => $user,

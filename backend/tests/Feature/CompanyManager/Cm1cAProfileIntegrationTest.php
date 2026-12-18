@@ -211,4 +211,110 @@ class Cm1cAProfileIntegrationTest extends TestCase
         $this->assertSame('Updated Manager', $manager->fresh()->name);
         $this->assertSame('Updated description', $company->fresh()->description);
     }
+
+    public function test_active_mixed_role_account_resolves_primary_role_deterministically_supervisor_first(): void
+    {
+        $company = Company::create(['name' => 'Deterministic Co', 'email' => 'hr@detco.ke', 'is_verified' => true]);
+
+        $supervisorFirst = $this->createUserWithRoles(['company_supervisor', 'company'], [
+            'name' => 'Mixed Manager One',
+            'email' => 'mixed1@detco.ke',
+            'company_id' => $company->id,
+        ]);
+        CompanySupervisor::create([
+            'user_id' => $supervisorFirst->id,
+            'company_id' => $company->id,
+            'is_active' => true,
+        ]);
+
+        $loginOne = $this->postJson('/api/auth/login', [
+            'email' => 'mixed1@detco.ke',
+            'password' => 'password123',
+        ])->assertOk()
+          ->assertJsonPath('role', 'company');
+
+        Sanctum::actingAs($supervisorFirst);
+        $profileOne = $this->getJson('/api/profile')
+            ->assertOk()
+            ->assertJsonPath('role', 'company');
+
+        $this->assertSame($loginOne->json('role'), $profileOne->json('role'));
+        $this->assertSame($loginOne->json('context'), $profileOne->json('context'));
+    }
+
+    public function test_active_mixed_role_account_resolves_primary_role_deterministically_company_first(): void
+    {
+        $company = Company::create(['name' => 'Deterministic Co 2', 'email' => 'hr@detco2.ke', 'is_verified' => true]);
+
+        $companyFirst = $this->createUserWithRoles(['company', 'company_supervisor'], [
+            'name' => 'Mixed Manager Two',
+            'email' => 'mixed2@detco.ke',
+            'company_id' => $company->id,
+        ]);
+        CompanySupervisor::create([
+            'user_id' => $companyFirst->id,
+            'company_id' => $company->id,
+            'is_active' => true,
+        ]);
+
+        $loginTwo = $this->postJson('/api/auth/login', [
+            'email' => 'mixed2@detco.ke',
+            'password' => 'password123',
+        ])->assertOk()
+          ->assertJsonPath('role', 'company');
+
+        Sanctum::actingAs($companyFirst);
+        $profileTwo = $this->getJson('/api/profile')
+            ->assertOk()
+            ->assertJsonPath('role', 'company');
+
+        $this->assertSame($loginTwo->json('role'), $profileTwo->json('role'));
+        $this->assertSame($loginTwo->json('context'), $profileTwo->json('context'));
+    }
+
+    public function test_higher_scope_precedence_selects_super_admin_over_company_and_supervisor(): void
+    {
+        $company = Company::create(['name' => 'Precedence Co', 'email' => 'hr@prec.ke', 'is_verified' => true]);
+
+        $superMixed = $this->createUserWithRoles(['company_supervisor', 'company', 'super_admin'], [
+            'name' => 'Super Mixed',
+            'email' => 'supermixed@detco.ke',
+            'company_id' => $company->id,
+        ]);
+        CompanySupervisor::create([
+            'user_id' => $superMixed->id,
+            'company_id' => $company->id,
+            'is_active' => true,
+        ]);
+
+        Sanctum::actingAs($superMixed);
+        $this->getJson('/api/profile')
+            ->assertOk()
+            ->assertJsonPath('role', 'super_admin');
+    }
+
+    public function test_deactivating_supervisor_on_mixed_role_account_blocks_login_and_profile(): void
+    {
+        $company = Company::create(['name' => 'Deact Co', 'email' => 'hr@deactco.ke', 'is_verified' => true]);
+        $mixed = $this->createUserWithRoles(['company_supervisor', 'company'], [
+            'name' => 'Deactivated Mixed',
+            'email' => 'deact@detco.ke',
+            'company_id' => $company->id,
+        ]);
+        $supRecord = CompanySupervisor::create([
+            'user_id' => $mixed->id,
+            'company_id' => $company->id,
+            'is_active' => false,
+        ]);
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'deact@detco.ke',
+            'password' => 'password123',
+        ])->assertStatus(403);
+
+        Sanctum::actingAs($mixed->fresh());
+        $this->getJson('/api/profile')->assertStatus(403);
+
+        $this->assertFalse((bool) $supRecord->fresh()->is_active);
+    }
 }
