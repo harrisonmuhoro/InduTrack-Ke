@@ -42,13 +42,24 @@ export default function CompanyManagerReports() {
   const [dateError, setDateError] = useState('');
 
   useEffect(() => {
+    const loadAll = async (loader) => {
+      const first = await loader(1);
+      const rows = [...(first.data || [])];
+      const lastPage = first.meta?.last_page || 1;
+      for (let currentPage = 2; currentPage <= lastPage; currentPage += 1) {
+        const next = await loader(currentPage);
+        rows.push(...(next.data || []));
+      }
+      return rows;
+    };
+
     Promise.all([
-      companyManagerApi.getSlots({ per_page: 100 }),
-      companyManagerApi.getSupervisors({ per_page: 100 }),
+      loadAll((page) => companyManagerApi.getSlots({ page, per_page: 100 })),
+      loadAll((page) => companyManagerApi.getSupervisors({ page, per_page: 100 })),
     ])
-      .then(([slotRes, supervisorRes]) => {
-        setSlots(slotRes.data || []);
-        setSupervisors(supervisorRes.data || []);
+      .then(([slotRows, supervisorRows]) => {
+        setSlots(slotRows);
+        setSupervisors(supervisorRows);
       })
       .catch((err) => setFilterError(err.response?.data?.message || 'Some report filters are unavailable.'));
   }, []);
@@ -94,6 +105,7 @@ export default function CompanyManagerReports() {
   const placementSummary = report?.summary?.placements || {};
   const opportunities = report?.opportunities || [];
   const supervisorRows = report?.supervisors || [];
+  const filterScopes = report?.filter_scopes || {};
 
   const isEmptyDataset =
     (slotSummary.total ?? 0) === 0 &&
@@ -116,9 +128,15 @@ export default function CompanyManagerReports() {
             </p>
           </div>
           <span className="text-xs text-on-surface-variant">
-            Export is unavailable. Dates filter applications and placements; opportunity and supervisor sections follow their API scopes.
+            Export is unavailable. Filters apply by section: dates to applications, placements, and supervisor workload; opportunity filters to slots/applications; status and supervisor filters to placements/workload.
           </span>
         </div>
+
+        {Object.keys(filterScopes).length > 0 && (
+          <p className="text-xs text-on-surface-variant border-t border-border pt-3">
+            This report reflects the backend scopes for the selected filters. Opportunity and application data do not have a direct placement-to-slot relationship in the current schema.
+          </p>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div>

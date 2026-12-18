@@ -51,6 +51,7 @@ export default function CompanyManagerSupervisors() {
   const [invitationError, setInvitationError] = useState('');
   const [invitationToRevoke, setInvitationToRevoke] = useState(null);
   const [revokingInvitation, setRevokingInvitation] = useState(false);
+  const [resendingInvitationId, setResendingInvitationId] = useState(null);
 
   const loadSupervisors = useCallback(async () => {
     setLoading(true);
@@ -136,6 +137,20 @@ export default function CompanyManagerSupervisors() {
       setInvitationToRevoke(null);
     } finally {
       setRevokingInvitation(false);
+    }
+  };
+
+  const resendInvitation = async (invitation) => {
+    if (resendingInvitationId) return;
+    setResendingInvitationId(invitation.id);
+    try {
+      const response = await companyManagerApi.resendSupervisorInvitation(invitation.id);
+      setFeedback({ type: 'success', message: response.message || `Invitation resent to ${invitation.email}.` });
+      loadInvitations();
+    } catch (err) {
+      setFeedback({ type: 'error', message: err.response?.data?.message || 'Unable to resend invitation.' });
+    } finally {
+      setResendingInvitationId(null);
     }
   };
 
@@ -416,7 +431,12 @@ export default function CompanyManagerSupervisors() {
                       <td className="py-3 px-3 text-on-surface-variant">{invitation.department || 'Not specified'}</td>
                       <td className="py-3 px-3"><StatusPill status={invitation.status} /></td>
                       <td className="py-3 px-3 text-on-surface-variant">{formatDate(invitation.expires_at)}</td>
-                      <td className="py-3 pl-3 text-right">{invitation.status === 'pending' && <button type="button" onClick={() => setInvitationToRevoke(invitation)} className="text-xs font-semibold text-red-700 hover:underline">Revoke</button>}</td>
+                      <td className="py-3 pl-3 text-right">
+                        <div className="flex justify-end gap-3">
+                          {invitation.status !== 'accepted' && <button type="button" disabled={Boolean(resendingInvitationId)} onClick={() => resendInvitation(invitation)} className="text-xs font-semibold text-[#064D37] hover:underline disabled:opacity-50">{resendingInvitationId === invitation.id ? 'Sending...' : 'Resend'}</button>}
+                          {invitation.status === 'pending' && <button type="button" onClick={() => setInvitationToRevoke(invitation)} className="text-xs font-semibold text-red-700 hover:underline">Revoke</button>}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

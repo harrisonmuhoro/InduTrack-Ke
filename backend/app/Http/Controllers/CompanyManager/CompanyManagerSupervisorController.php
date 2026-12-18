@@ -124,6 +124,35 @@ class CompanyManagerSupervisorController extends Controller
         return response()->json(new SupervisorInvitationResource($revoked));
     }
 
+    public function resendInvitation(Request $request, int $invitationId, SupervisorInvitationService $invitationService)
+    {
+        $company = $this->resolveManagerCompany($request);
+        if (!$company) {
+            return response()->json(['message' => 'No company profile found for this manager.'], 404);
+        }
+
+        $this->authorize('manage', $company);
+        $invitation = CompanySupervisorInvitation::where('company_id', $company->id)->findOrFail($invitationId);
+
+        if ($invitation->accepted_at !== null) {
+            return response()->json(['message' => 'Cannot resend an invitation that has already been accepted.'], 422);
+        }
+
+        $result = $invitationService->invite(
+            $request->user(),
+            $invitation->name,
+            $invitation->email,
+            $invitation->department,
+            null,
+            $request->ip()
+        );
+
+        return response()->json([
+            'message'    => 'Supervisor invitation resent successfully.',
+            'invitation' => new SupervisorInvitationResource($result['invitation']),
+        ], 201);
+    }
+
     public function activate(Request $request, int $supervisorId, SupervisorInvitationService $invitationService)
     {
         $company = $this->resolveManagerCompany($request);

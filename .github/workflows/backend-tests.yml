@@ -84,6 +84,17 @@ jobs:
           DB_PASSWORD: root
         run: php artisan test tests/Feature/CompanyManager/Cm1bMySqlConcurrencyTest.php
 
+      - name: Run MySQL invitation acceptance concurrency test
+        env:
+          CM_INVITATION_CONCURRENCY_DB: mysql
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: indutrack_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+        run: php artisan test tests/Feature/CompanyManager/Cm1aInvitationWorkflowTest.php --filter=test_single_use_acceptance_under_concurrent_processes
+
   frontend-checks:
     runs-on: ubuntu-latest
     defaults:

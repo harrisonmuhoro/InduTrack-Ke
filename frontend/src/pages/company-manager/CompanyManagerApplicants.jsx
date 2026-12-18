@@ -25,6 +25,8 @@ export default function CompanyManagerApplicants() {
   const [feedback, setFeedback] = useState(null);
 
   const [selectedApplicant, setSelectedApplicant] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
   const [deciding, setDeciding] = useState(false);
   const [actionError, setActionError] = useState('');
 
@@ -102,6 +104,20 @@ export default function CompanyManagerApplicants() {
       loadApplicants();
     } finally {
       setDeciding(false);
+    }
+  };
+
+  const handleReview = async (applicationId) => {
+    setDetailLoading(true);
+    setDetailError('');
+    setSelectedApplicant(null);
+    try {
+      const detail = await companyManagerApi.getApplicant(applicationId);
+      setSelectedApplicant(detail);
+    } catch (err) {
+      setDetailError(err.response?.data?.message || 'Unable to load applicant details.');
+    } finally {
+      setDetailLoading(false);
     }
   };
 
@@ -274,7 +290,7 @@ export default function CompanyManagerApplicants() {
                           type="button"
                           onClick={() => {
                             setActionError('');
-                            setSelectedApplicant(app);
+                            handleReview(app.id);
                           }}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-on-surface hover:bg-slate-100"
                         >
@@ -295,12 +311,15 @@ export default function CompanyManagerApplicants() {
 
       <CompanyManagerApplicantDetails
         applicant={selectedApplicant}
+        loading={detailLoading}
+        error={detailError}
         busy={deciding}
         actionError={actionError}
         onDecide={handleDecide}
         onClose={() => {
           setSelectedApplicant(null);
           setActionError('');
+          setDetailError('');
         }}
       />
     </div>

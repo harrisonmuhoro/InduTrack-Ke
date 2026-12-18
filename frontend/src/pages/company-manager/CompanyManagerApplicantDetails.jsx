@@ -17,6 +17,8 @@ function formatDate(dateStr) {
 
 export default function CompanyManagerApplicantDetails({
   applicant,
+  loading = false,
+  error = '',
   busy = false,
   actionError = '',
   onDecide,
@@ -24,7 +26,19 @@ export default function CompanyManagerApplicantDetails({
 }) {
   const [pendingDecision, setPendingDecision] = useState(null);
 
-  if (!applicant) return null;
+  if (!applicant && !loading && !error) return null;
+
+  if (loading || error) {
+    return (
+      <section aria-label="Applicant details" className="bg-white border border-border rounded-xl p-6">
+        {loading ? (
+          <div aria-busy="true" className="space-y-3"><div className="h-8 rounded-lg bg-slate-200/70 animate-pulse" /><div className="h-24 rounded-lg bg-slate-200/70 animate-pulse" /></div>
+        ) : (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{error}</div>
+        )}
+      </section>
+    );
+  }
 
   const allowed = ALLOWED_TRANSITIONS[applicant.status] || [];
   const isFinal = applicant.status === 'accepted' || applicant.status === 'rejected';

@@ -143,6 +143,9 @@ describe('CM-1C-B1 to B3 Company Manager Modules', () => {
           data: { data: [SAMPLE_APPLICANT], meta: { current_page: 1, last_page: 1, total: 1, from: 1, to: 1 } },
         });
       }
+      if (url === '/company-manager/applicants/50') {
+        return Promise.resolve({ data: SAMPLE_APPLICANT });
+      }
       if (url === '/company-manager/placements') {
         return Promise.resolve({
           data: { data: [SAMPLE_PLACEMENT], meta: { current_page: 1, last_page: 1, total: 1, from: 1, to: 1 } },
@@ -294,7 +297,7 @@ describe('CM-1C-B1 to B3 Company Manager Modules', () => {
 
     // Review applicant
     fireEvent.click(screen.getByRole('button', { name: /Review/i }));
-    expect(screen.getByText('Passionate about full-stack engineering.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Passionate about full-stack engineering.')).toBeInTheDocument());
 
     // Shortlist directly
     fireEvent.click(screen.getByRole('button', { name: /Shortlist/i }));
@@ -312,6 +315,34 @@ describe('CM-1C-B1 to B3 Company Manager Modules', () => {
       expect(api.patch).toHaveBeenCalledWith('/company-manager/applicants/50/status', { status: 'accepted' });
       expect(screen.getAllByText('Attachment slot has reached its maximum capacity.').length).toBeGreaterThanOrEqual(1);
     });
+  });
+
+  it('B2: sends combined search filters and pagination, and surfaces detail failures', async () => {
+    api.get.mockImplementation((url) => {
+      if (url === '/notifications') return Promise.resolve({ data: [] });
+      if (url === '/company-manager/slots') return Promise.resolve({ data: { data: [SAMPLE_SLOT], meta: { current_page: 1, last_page: 1 } } });
+      if (url === '/company-manager/applicants') return Promise.resolve({ data: { data: [SAMPLE_APPLICANT], meta: { current_page: 1, last_page: 2, total: 11, from: 1, to: 10 } } });
+      if (url === '/company-manager/applicants/50') return Promise.reject({ response: { data: { message: 'Applicant record unavailable' } } });
+      return Promise.resolve({ data: {} });
+    });
+
+    renderAt('/company-manager/applicants');
+    await waitFor(() => expect(screen.getByText('Alice Kamau')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText(/Filter by opportunity/i), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(/Filter by status/i), { target: { value: 'shortlisted' } });
+    fireEvent.change(screen.getByLabelText(/Search applicants/i), { target: { value: 'Alice' } });
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/company-manager/applicants', {
+      params: { page: 1, per_page: 10, status: 'shortlisted', slot_id: '1', search: 'Alice' },
+    }), { timeout: 1000 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/company-manager/applicants', {
+      params: { page: 2, per_page: 10, status: 'shortlisted', slot_id: '1', search: 'Alice' },
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+    await waitFor(() => expect(screen.getByText('Applicant record unavailable')).toBeInTheDocument());
   });
 
   it('B3: lists placements, shows details and supervisor assignment history, and filters unassigned', async () => {

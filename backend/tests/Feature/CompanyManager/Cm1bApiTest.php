@@ -554,7 +554,16 @@ PHP;
             ->assertJsonPath('summary.slots.total', 1)
             ->assertJsonPath('summary.slots.committed_stipend_budget', '30001.00')
             ->assertJsonPath('summary.applications.total', 2)
-            ->assertJsonPath('summary.placements.total', 2);
+            ->assertJsonPath('summary.placements.total', 2)
+            ->assertJsonPath('filter_scopes.company_supervisor_id.0', 'placements')
+            ->assertJsonPath('filter_scopes.company_supervisor_id.1', 'supervisor_workload');
+
+        $this->getJson("/api/company-manager/reports?period_id={$period->id}&company_supervisor_id={$supA->id}&status=active")
+            ->assertOk()
+            ->assertJsonPath('summary.placements.total', 1)
+            ->assertJsonPath('summary.placements.active', 1)
+            ->assertJsonPath('supervisors.0.active_placements_count', 1)
+            ->assertJsonPath('supervisors.0.total_placements_count', 1);
 
         // Invalid filter combinations rejected
         $this->getJson('/api/company-manager/reports?from_date=2026-10-01&to_date=2026-09-01')

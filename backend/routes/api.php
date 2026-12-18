@@ -147,6 +147,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
         Route::post('/supervisors/invitations',            [CompanyManagerSupervisorController::class, 'invite']);
         Route::get('/supervisor-invitations',              [CompanyManagerSupervisorController::class, 'invitations']);
         Route::patch('/supervisor-invitations/{invitation}/revoke', [CompanyManagerSupervisorController::class, 'revokeInvitation']);
+        Route::patch('/supervisor-invitations/{invitation}/resend', [CompanyManagerSupervisorController::class, 'resendInvitation']);
         Route::patch('/supervisors/{supervisor}/activate',   [CompanyManagerSupervisorController::class, 'activate']);
         Route::patch('/supervisors/{supervisor}/deactivate', [CompanyManagerSupervisorController::class, 'deactivate']);
 
