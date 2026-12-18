@@ -99,11 +99,61 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->roles()->whereIn('name', $checkRoles)->exists();
     }
 
+    /**
+     * Explicit primary-role precedence used when resolving a user's default portal
+     * across login and GET /api/profile.
+     *
+     * Rules:
+     * 1. Higher organizational scope takes precedence: super_admin > institution_admin
+     *    > company > company_supervisor > academic_supervisor > student.
+     * 2. Legacy alias `institution_supervisor` is canonicalized to `academic_supervisor`
+     *    before comparison.
+     * 3. For mixed-role company accounts holding both `company` and `company_supervisor`,
+     *    `company` is deterministically selected regardless of `user_roles` row order
+     *    (activation enforcement via passesActivationRequirements() still requires an
+     *    active company_supervisors record whenever the user holds company_supervisor).
+     * 4. Any unlisted custom role falls back alphabetically.
+     */
+    public const PRIMARY_ROLE_PRECEDENCE = [
+        'super_admin',
+        'institution_admin',
+        'company',
+        'company_supervisor',
+        'academic_supervisor',
+        'student',
+    ];
+
     public static function canonicalRoleName(?string $role): string
     {
         $normalized = strtolower(str_replace([' ', '-'], '_', trim((string) $role)));
 
         return $normalized === 'institution_supervisor' ? 'academic_supervisor' : $normalized;
+    }
+
+    /**
+     * Deterministically resolve the user's primary canonical role name from `user_roles`.
+     * Returns null when the user has no assigned roles.
+     */
+    public function resolvePrimaryRole(): ?string
+    {
+        $assigned = $this->roles()
+            ->pluck('roles.name')
+            ->map(fn (string $name) => self::canonicalRoleName($name))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($assigned->isEmpty()) {
+            return null;
+        }
+
+        foreach (self::PRIMARY_ROLE_PRECEDENCE as $candidate) {
+            if ($assigned->contains($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return $assigned->sort()->first();
     }
 
     /**

@@ -93,11 +93,8 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        // Get the user's primary role
-        $role = DB::table('user_roles')
-            ->join('roles', 'user_roles.role_id', '=', 'roles.id')
-            ->where('user_roles.user_id', $user->id)
-            ->value('roles.name');
+        // Deterministically resolve the user's primary canonical role
+        $role = $user->resolvePrimaryRole();
 
         // Check if 2FA is enabled
         if ($user->two_factor_enabled) {
@@ -113,7 +110,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return response()->json([
-            'role' => User::canonicalRoleName($role ?? 'student'),
+            'role' => $role ?? 'student',
             'user' => $user,
             'context' => $this->getUserContextString($user, $role)
         ]);
@@ -247,13 +244,10 @@ class AuthController extends Controller
 
     private function authenticatedUserResponse(User $user)
     {
-        $role = DB::table('user_roles')
-            ->join('roles', 'user_roles.role_id', '=', 'roles.id')
-            ->where('user_roles.user_id', $user->id)
-            ->value('roles.name');
+        $role = $user->resolvePrimaryRole();
 
         return response()->json([
-            'role' => User::canonicalRoleName($role ?? 'student'),
+            'role' => $role ?? 'student',
             'user' => $user,
             'context' => $this->getUserContextString($user, $role),
         ]);
@@ -278,14 +272,11 @@ class AuthController extends Controller
         if (!$this->canAuthenticate($user)) {
             return response()->json(['message' => 'Account is inactive or unavailable. Please contact your administrator.'], 403);
         }
-        $role = DB::table('user_roles')
-            ->join('roles', 'user_roles.role_id', '=', 'roles.id')
-            ->where('user_roles.user_id', $user->id)
-            ->value('roles.name');
+        $role = $user->resolvePrimaryRole();
 
         return response()->json([
             ...$user->toArray(),
-            'role' => User::canonicalRoleName($role),
+            'role' => $role,
             'context' => $this->getUserContextString($user, $role)
         ]);
     }
