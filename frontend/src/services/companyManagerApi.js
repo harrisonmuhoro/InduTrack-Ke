@@ -26,6 +26,34 @@ export const companyManagerApi = {
   getPlacements: (params = {}) => api.get('/company-manager/placements', { params }).then((res) => res.data),
   getPlacement: (placementId) =>
     api.get(`/company-manager/placements/${placementId}`).then((res) => res.data),
+
+  // B4: Supervisors
+  getSupervisors: (params = {}) => api.get('/company-manager/supervisors', { params }).then((res) => res.data),
+  getSupervisor: (supervisorId) =>
+    api.get(`/company-manager/supervisors/${supervisorId}`).then((res) => res.data),
+  inviteSupervisor: (payload) =>
+    api.post('/company-manager/supervisors/invitations', payload).then((res) => res.data),
+  activateSupervisor: (supervisorId, reason = null) =>
+    api
+      .patch(`/company-manager/supervisors/${supervisorId}/activate`, reason ? { reason } : {})
+      .then((res) => res.data),
+  deactivateSupervisor: (supervisorId, reason = null) =>
+    api
+      .patch(`/company-manager/supervisors/${supervisorId}/deactivate`, reason ? { reason } : {})
+      .then((res) => res.data),
+
+  // B5: Placement-Supervisor Assignments
+  assignPlacementSupervisor: (placementId, payload) =>
+    api.put(`/company-manager/placements/${placementId}/supervisor`, payload).then((res) => res.data),
+  unassignPlacementSupervisor: (placementId, reason = null) =>
+    api
+      .delete(`/company-manager/placements/${placementId}/supervisor`, {
+        data: reason ? { reason } : {},
+      })
+      .then((res) => res.data),
+
+  // B6: Reports
+  getReports: (params = {}) => api.get('/company-manager/reports', { params }).then((res) => res.data),
 };
 
 export default companyManagerApi;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowRightLeft,
   BarChart3,
   Briefcase,
   Building2,
@@ -22,13 +23,10 @@ const PRIMARY_NAV = [
   { to: '/company-manager/opportunities', end: false, icon: Briefcase, label: 'Opportunities' },
   { to: '/company-manager/applicants', end: false, icon: Users, label: 'Applicants' },
   { to: '/company-manager/placements', end: false, icon: GraduationCap, label: 'Placements' },
+  { to: '/company-manager/supervisors', end: false, icon: UserCheck, label: 'Supervisors' },
+  { to: '/company-manager/assignments', end: false, icon: ArrowRightLeft, label: 'Assignments' },
+  { to: '/company-manager/reports', end: false, icon: BarChart3, label: 'Reports' },
   { to: '/company-manager/profile', end: false, icon: Building2, label: 'Company Profile' },
-];
-
-const UPCOMING_NAV = [
-  { icon: UserCheck, label: 'Supervisors' },
-  { icon: UserCheck, label: 'Assignments' },
-  { icon: BarChart3, label: 'Reports' },
 ];
 
 const PAGE_TITLES = {
@@ -36,6 +34,9 @@ const PAGE_TITLES = {
   '/company-manager/opportunities': 'Opportunities',
   '/company-manager/applicants': 'Applicants',
   '/company-manager/placements': 'Placements',
+  '/company-manager/supervisors': 'Supervisors',
+  '/company-manager/assignments': 'Assignments',
+  '/company-manager/reports': 'Reports',
   '/company-manager/profile': 'Company Profile',
 };
 
@@ -108,32 +109,6 @@ export default function CompanyManagerLayout() {
               <Icon className="w-4 h-4 shrink-0" />
               <span>{item.label}</span>
             </NavLink>
-          );
-        })}
-
-        <div className="mt-4 mb-1 px-4">
-          <span className="text-[10px] uppercase tracking-wider text-white/50 font-semibold">
-            Management Modules
-          </span>
-        </div>
-
-        {UPCOMING_NAV.map((item) => {
-          const Icon = item.icon;
-          return (
-            <div
-              key={item.label}
-              aria-disabled="true"
-              title={`${item.label} will be enabled in CM-1C-B4–B6`}
-              className="flex items-center justify-between gap-2 px-4 py-2 rounded-lg text-sm text-white/45 cursor-not-allowed select-none"
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </span>
-              <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-white/10 text-white/60">
-                Next
-              </span>
-            </div>
           );
         })}
 
