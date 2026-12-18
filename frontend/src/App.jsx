@@ -14,6 +14,9 @@ import CompanyEvaluationForm from './pages/company/CompanyEvaluationForm';
 import CompanyManagerLayout from './pages/company-manager/CompanyManagerLayout';
 import CompanyManagerDashboard from './pages/company-manager/CompanyManagerDashboard';
 import CompanyManagerProfile from './pages/company-manager/CompanyManagerProfile';
+import CompanyManagerOpportunities from './pages/company-manager/CompanyManagerOpportunities';
+import CompanyManagerApplicants from './pages/company-manager/CompanyManagerApplicants';
+import CompanyManagerPlacements from './pages/company-manager/CompanyManagerPlacements';
 import RoleRouteGuard from './components/RoleRouteGuard';
 import SupervisorLayout from './pages/supervisor/SupervisorLayout';
 import SupervisorOverview from './pages/supervisor/SupervisorOverview';
@@ -64,6 +67,9 @@ function App() {
         }
       >
         <Route index element={<CompanyManagerDashboard />} />
+        <Route path="opportunities" element={<CompanyManagerOpportunities />} />
+        <Route path="applicants" element={<CompanyManagerApplicants />} />
+        <Route path="placements" element={<CompanyManagerPlacements />} />
         <Route path="profile" element={<CompanyManagerProfile />} />
       </Route>
       <Route path="/supervisor" element={<SupervisorLayout />}>

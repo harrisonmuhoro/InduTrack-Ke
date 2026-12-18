@@ -19,19 +19,23 @@ import NotificationBell from '../../components/NotificationBell';
 
 const PRIMARY_NAV = [
   { to: '/company-manager', end: true, icon: LayoutDashboard, label: 'Overview' },
+  { to: '/company-manager/opportunities', end: false, icon: Briefcase, label: 'Opportunities' },
+  { to: '/company-manager/applicants', end: false, icon: Users, label: 'Applicants' },
+  { to: '/company-manager/placements', end: false, icon: GraduationCap, label: 'Placements' },
   { to: '/company-manager/profile', end: false, icon: Building2, label: 'Company Profile' },
 ];
 
 const UPCOMING_NAV = [
-  { icon: Briefcase, label: 'Opportunities' },
-  { icon: Users, label: 'Applicants' },
-  { icon: GraduationCap, label: 'Placements' },
   { icon: UserCheck, label: 'Supervisors' },
+  { icon: UserCheck, label: 'Assignments' },
   { icon: BarChart3, label: 'Reports' },
 ];
 
 const PAGE_TITLES = {
   '/company-manager': 'Overview',
+  '/company-manager/opportunities': 'Opportunities',
+  '/company-manager/applicants': 'Applicants',
+  '/company-manager/placements': 'Placements',
   '/company-manager/profile': 'Company Profile',
 };
 
@@ -119,7 +123,7 @@ export default function CompanyManagerLayout() {
             <div
               key={item.label}
               aria-disabled="true"
-              title={`${item.label} will be enabled in CM-1C-B`}
+              title={`${item.label} will be enabled in CM-1C-B4–B6`}
               className="flex items-center justify-between gap-2 px-4 py-2 rounded-lg text-sm text-white/45 cursor-not-allowed select-none"
             >
               <span className="flex items-center gap-3 min-w-0">
