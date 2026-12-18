@@ -37,6 +37,10 @@ export const companyManagerApi = {
     api.get(`/company-manager/supervisors/${supervisorId}`).then((res) => res.data),
   inviteSupervisor: (payload) =>
     api.post('/company-manager/supervisors/invitations', payload).then((res) => res.data),
+  getSupervisorInvitations: (params = {}) =>
+    api.get('/company-manager/supervisor-invitations', { params }).then((res) => res.data),
+  revokeSupervisorInvitation: (invitationId) =>
+    api.patch(`/company-manager/supervisor-invitations/${invitationId}/revoke`).then((res) => res.data),
   activateSupervisor: (supervisorId, reason = null) =>
     api
       .patch(`/company-manager/supervisors/${supervisorId}/activate`, reason ? { reason } : {})

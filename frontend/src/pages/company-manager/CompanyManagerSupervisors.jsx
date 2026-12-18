@@ -12,6 +12,7 @@ import {
 import companyManagerApi from '../../services/companyManagerApi';
 import CompanyManagerSupervisorDetails from './CompanyManagerSupervisorDetails';
 import Pagination from './components/Pagination';
+import ConfirmDialog from './components/ConfirmDialog';
 
 const EMPTY_INVITE = { name: '', email: '', department: '' };
 
@@ -43,6 +44,13 @@ export default function CompanyManagerSupervisors() {
   const [inviteErrors, setInviteErrors] = useState({});
   const [inviteError, setInviteError] = useState('');
   const [lastInvitation, setLastInvitation] = useState(null);
+  const [invitations, setInvitations] = useState([]);
+  const [invitationMeta, setInvitationMeta] = useState(null);
+  const [invitationPage, setInvitationPage] = useState(1);
+  const [invitationLoading, setInvitationLoading] = useState(true);
+  const [invitationError, setInvitationError] = useState('');
+  const [invitationToRevoke, setInvitationToRevoke] = useState(null);
+  const [revokingInvitation, setRevokingInvitation] = useState(false);
 
   const loadSupervisors = useCallback(async () => {
     setLoading(true);
@@ -66,6 +74,24 @@ export default function CompanyManagerSupervisors() {
     loadSupervisors();
   }, [loadSupervisors]);
 
+  const loadInvitations = useCallback(async () => {
+    setInvitationLoading(true);
+    setInvitationError('');
+    try {
+      const res = await companyManagerApi.getSupervisorInvitations({ page: invitationPage, per_page: 10 });
+      setInvitations(res.data || []);
+      setInvitationMeta(res.meta || null);
+    } catch (err) {
+      setInvitationError(err.response?.data?.message || 'Unable to load invitation history.');
+    } finally {
+      setInvitationLoading(false);
+    }
+  }, [invitationPage]);
+
+  useEffect(() => {
+    loadInvitations();
+  }, [loadInvitations]);
+
   const handleToggleActive = async (supervisorId, action, reason) => {
     if (updatingStatus) return;
     setUpdatingStatus(true);
@@ -87,12 +113,29 @@ export default function CompanyManagerSupervisors() {
             : `Supervisor "${updated.user?.name || ''}" has been activated.`,
       });
       loadSupervisors();
+      loadInvitations();
     } catch (err) {
       const msg = err.response?.data?.message || `Failed to ${action} supervisor.`;
       setActionError(msg);
       setFeedback({ type: 'error', message: msg });
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const revokeInvitation = async () => {
+    if (!invitationToRevoke || revokingInvitation) return;
+    setRevokingInvitation(true);
+    try {
+      await companyManagerApi.revokeSupervisorInvitation(invitationToRevoke.id);
+      setInvitationToRevoke(null);
+      setFeedback({ type: 'success', message: `Invitation for ${invitationToRevoke.email} was revoked.` });
+      loadInvitations();
+    } catch (err) {
+      setFeedback({ type: 'error', message: err.response?.data?.message || 'Unable to revoke invitation.' });
+      setInvitationToRevoke(null);
+    } finally {
+      setRevokingInvitation(false);
     }
   };
 
@@ -347,6 +390,54 @@ export default function CompanyManagerSupervisors() {
         }}
       />
 
+      <section className="bg-white border border-border rounded-xl p-5 space-y-4">
+        <div>
+          <h3 className="text-base font-bold text-on-surface">Invitation History</h3>
+          <p className="text-sm text-on-surface-variant">Pending, accepted, expired, and revoked invitations for this company.</p>
+        </div>
+        {invitationLoading ? (
+          <div aria-busy="true" className="h-14 rounded-lg bg-slate-200/70 animate-pulse" />
+        ) : invitationError ? (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 flex items-center justify-between gap-3">
+            <span>{invitationError}</span>
+            <button type="button" onClick={loadInvitations} className="font-semibold underline">Retry</button>
+          </div>
+        ) : invitations.length === 0 ? (
+          <p className="text-sm text-on-surface-variant">No supervisor invitations have been issued.</p>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead><tr className="border-b border-border text-xs uppercase tracking-wider text-on-surface-variant"><th className="py-2 pr-3">Recipient</th><th className="py-2 px-3">Department</th><th className="py-2 px-3">Status</th><th className="py-2 px-3">Expires</th><th className="py-2 pl-3 text-right">Action</th></tr></thead>
+                <tbody className="divide-y divide-border">
+                  {invitations.map((invitation) => (
+                    <tr key={invitation.id}>
+                      <td className="py-3 pr-3"><p className="font-medium text-on-surface">{invitation.name}</p><p className="text-xs text-on-surface-variant">{invitation.email}</p></td>
+                      <td className="py-3 px-3 text-on-surface-variant">{invitation.department || 'Not specified'}</td>
+                      <td className="py-3 px-3"><StatusPill status={invitation.status} /></td>
+                      <td className="py-3 px-3 text-on-surface-variant">{formatDate(invitation.expires_at)}</td>
+                      <td className="py-3 pl-3 text-right">{invitation.status === 'pending' && <button type="button" onClick={() => setInvitationToRevoke(invitation)} className="text-xs font-semibold text-red-700 hover:underline">Revoke</button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination meta={invitationMeta} onPageChange={setInvitationPage} disabled={invitationLoading} />
+          </>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(invitationToRevoke)}
+        title="Revoke this invitation?"
+        description={`The link sent to ${invitationToRevoke?.email || 'this recipient'} will stop working.`}
+        confirmLabel="Revoke Invitation"
+        variant="danger"
+        busy={revokingInvitation}
+        onConfirm={revokeInvitation}
+        onCancel={() => !revokingInvitation && setInvitationToRevoke(null)}
+      />
+
       {/* Invite Supervisor Dialog */}
       {inviteOpen && (
         <div
@@ -466,4 +557,15 @@ export default function CompanyManagerSupervisors() {
       )}
     </div>
   );
+}
+
+function StatusPill({ status }) {
+  const styles = {
+    pending: 'bg-amber-50 text-amber-800 border-amber-200',
+    accepted: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    expired: 'bg-slate-100 text-slate-700 border-slate-300',
+    revoked: 'bg-red-50 text-red-800 border-red-200',
+  };
+  const label = status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Unknown';
+  return <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium border ${styles[status] || styles.expired}`}>{label}</span>;
 }

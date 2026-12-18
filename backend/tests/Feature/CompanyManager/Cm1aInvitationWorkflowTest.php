@@ -99,6 +99,31 @@ class Cm1aInvitationWorkflowTest extends TestCase
         $this->service->accept($plainToken, 'AnotherPass#2026');
     }
 
+    public function test_public_acceptance_endpoint_completes_invitation_onboarding(): void
+    {
+        Notification::fake();
+
+        $company = Company::create(['name' => 'Endpoint Co', 'email' => 'hr@endpoint.ke', 'is_verified' => true]);
+        $manager = $this->createUserWithRole('company', ['company_id' => $company->id]);
+        $issued = $this->service->invite($manager, 'Endpoint Supervisor', 'endpoint.sup@company.ke', 'Operations');
+
+        $response = $this->postJson('/api/auth/supervisor-invitations/accept', [
+            'token'                 => $issued['plain_token'],
+            'name'                  => 'Endpoint Supervisor',
+            'password'              => 'StrongPass#2026',
+            'password_confirmation' => 'StrongPass#2026',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('message', 'Invitation accepted. You can now sign in as an Industry Supervisor.')
+            ->assertJsonPath('supervisor.department', 'Operations');
+
+        $this->assertDatabaseHas('company_supervisor_invitations', [
+            'id' => $issued['invitation']->id,
+        ]);
+        $this->assertNotNull($issued['invitation']->fresh()->accepted_at);
+    }
+
     public function test_expired_and_revoked_invitations_are_rejected_and_do_not_activate_account(): void
     {
         Notification::fake();

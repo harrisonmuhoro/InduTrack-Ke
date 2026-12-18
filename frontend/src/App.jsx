@@ -40,6 +40,7 @@ import MessagesPage from './pages/MessagesPage';
 import ProfilePage from './pages/ProfilePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import SupervisorInvitationAcceptance from './pages/SupervisorInvitationAcceptance';
 
 function App() {
   return (
@@ -47,6 +48,7 @@ function App() {
       <Route path="/" element={<LoginPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/supervisor/accept-invitation" element={<SupervisorInvitationAcceptance />} />
       <Route path="/student" element={<StudentLayout />}>
         <Route index element={<StudentOverview />} />
         <Route path="logbook" element={<StudentLogbook />} />

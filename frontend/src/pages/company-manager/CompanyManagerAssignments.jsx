@@ -25,6 +25,7 @@ export default function CompanyManagerAssignments() {
   const [placements, setPlacements] = useState([]);
   const [meta, setMeta] = useState(null);
   const [activeSupervisors, setActiveSupervisors] = useState([]);
+  const [supervisorLoadError, setSupervisorLoadError] = useState('');
 
   const [unassignedOnly, setUnassignedOnly] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
@@ -62,11 +63,19 @@ export default function CompanyManagerAssignments() {
   }, [page, statusFilter, unassignedOnly]);
 
   const loadActiveSupervisors = useCallback(async () => {
+    setSupervisorLoadError('');
     try {
-      const res = await companyManagerApi.getSupervisors({ is_active: 1, per_page: 100 });
-      setActiveSupervisors(res.data || []);
-    } catch {
+      const first = await companyManagerApi.getSupervisors({ is_active: 1, per_page: 100, page: 1 });
+      const all = [...(first.data || [])];
+      const lastPage = first.meta?.last_page || 1;
+      for (let currentPage = 2; currentPage <= lastPage; currentPage += 1) {
+        const next = await companyManagerApi.getSupervisors({ is_active: 1, per_page: 100, page: currentPage });
+        all.push(...(next.data || []));
+      }
+      setActiveSupervisors(all);
+    } catch (err) {
       setActiveSupervisors([]);
+      setSupervisorLoadError(err.response?.data?.message || 'Unable to load eligible supervisors. Retry before assigning.');
     }
   }, []);
 
@@ -400,6 +409,12 @@ export default function CompanyManagerAssignments() {
               )}
 
               <form onSubmit={handleAssignClick} className="space-y-4">
+                {supervisorLoadError && (
+                  <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 flex items-center justify-between gap-3">
+                    <span>{supervisorLoadError}</span>
+                    <button type="button" onClick={loadActiveSupervisors} className="font-semibold underline">Retry</button>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label
@@ -411,6 +426,7 @@ export default function CompanyManagerAssignments() {
                     <select
                       id="assign-supervisor-select"
                       value={selectedSupervisorId}
+                      disabled={Boolean(supervisorLoadError)}
                       onChange={(e) => setSelectedSupervisorId(e.target.value)}
                       className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#064D37]"
                     >

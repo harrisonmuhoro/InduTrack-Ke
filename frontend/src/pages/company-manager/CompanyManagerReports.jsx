@@ -38,16 +38,19 @@ export default function CompanyManagerReports() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [filterError, setFilterError] = useState('');
+  const [dateError, setDateError] = useState('');
 
   useEffect(() => {
-    companyManagerApi
-      .getSlots({ per_page: 100 })
-      .then((res) => setSlots(res.data || []))
-      .catch(() => setSlots([]));
-    companyManagerApi
-      .getSupervisors({ per_page: 100 })
-      .then((res) => setSupervisors(res.data || []))
-      .catch(() => setSupervisors([]));
+    Promise.all([
+      companyManagerApi.getSlots({ per_page: 100 }),
+      companyManagerApi.getSupervisors({ per_page: 100 }),
+    ])
+      .then(([slotRes, supervisorRes]) => {
+        setSlots(slotRes.data || []);
+        setSupervisors(supervisorRes.data || []);
+      })
+      .catch((err) => setFilterError(err.response?.data?.message || 'Some report filters are unavailable.'));
   }, []);
 
   const loadReport = useCallback(async () => {
@@ -73,6 +76,11 @@ export default function CompanyManagerReports() {
 
   const handleApply = (e) => {
     e.preventDefault();
+    if (filters.from_date && filters.to_date && filters.from_date > filters.to_date) {
+      setDateError('The start date must be on or before the end date.');
+      return;
+    }
+    setDateError('');
     setAppliedFilters({ ...filters });
   };
 
@@ -99,6 +107,7 @@ export default function CompanyManagerReports() {
         onSubmit={handleApply}
         className="bg-white border border-border rounded-xl p-5 space-y-4"
       >
+        {filterError && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{filterError}</div>}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-bold text-on-surface">Company Reports</h2>
@@ -107,7 +116,7 @@ export default function CompanyManagerReports() {
             </p>
           </div>
           <span className="text-xs text-on-surface-variant">
-            Export endpoint is not yet exposed by the backend.
+            Export is unavailable. Dates filter applications and placements; opportunity and supervisor sections follow their API scopes.
           </span>
         </div>
 
@@ -123,6 +132,7 @@ export default function CompanyManagerReports() {
               onChange={(e) => setFilters((prev) => ({ ...prev, from_date: e.target.value }))}
               className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#064D37]"
             />
+            {dateError && <p className="text-xs text-red-600 mt-1">{dateError}</p>}
           </div>
 
           <div>

@@ -25,6 +25,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\VerificationController;
+use App\Http\Controllers\SupervisorInvitationController;
 
 // ─── Public Auth Routes ──────────────────────────────────────────────────────
 Route::middleware('throttle:60,1')->group(function () {
@@ -35,6 +36,7 @@ Route::middleware('throttle:60,1')->group(function () {
 Route::middleware('throttle:10,1')->group(function () {
     Route::post('/auth/2fa/setup',  [AuthController::class, 'setup2fa']);
     Route::post('/auth/2fa/verify', [AuthController::class, 'verify2fa']);
+    Route::post('/auth/supervisor-invitations/accept', [SupervisorInvitationController::class, 'accept']);
 });
 Route::get('/email/verify/{id}/{hash}', [\App\Http\Controllers\VerificationController::class, 'verify'])->name('verification.verify');
 
@@ -143,6 +145,8 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
         Route::get('/supervisors',                         [CompanyManagerSupervisorController::class, 'index']);
         Route::get('/supervisors/{supervisor}',            [CompanyManagerSupervisorController::class, 'show']);
         Route::post('/supervisors/invitations',            [CompanyManagerSupervisorController::class, 'invite']);
+        Route::get('/supervisor-invitations',              [CompanyManagerSupervisorController::class, 'invitations']);
+        Route::patch('/supervisor-invitations/{invitation}/revoke', [CompanyManagerSupervisorController::class, 'revokeInvitation']);
         Route::patch('/supervisors/{supervisor}/activate',   [CompanyManagerSupervisorController::class, 'activate']);
         Route::patch('/supervisors/{supervisor}/deactivate', [CompanyManagerSupervisorController::class, 'deactivate']);
 
