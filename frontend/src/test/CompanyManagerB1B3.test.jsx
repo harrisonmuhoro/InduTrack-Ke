@@ -156,7 +156,8 @@ describe('CM-1C-B1 to B3 Company Manager Modules', () => {
   });
 
   it('B1: lists, creates, edits, and closes attachment opportunities', async () => {
-    api.post.mockResolvedValueOnce({ data: { ...SAMPLE_SLOT, id: 2, department: 'Data Science' } });
+    // Mirrors Laravel's JsonResource response from store(): { data: opportunity }.
+    api.post.mockResolvedValueOnce({ data: { data: { ...SAMPLE_SLOT, id: 2, department: 'Data Science' } } });
     api.put.mockResolvedValueOnce({ data: { ...SAMPLE_SLOT, capacity: 6 } });
     api.patch.mockResolvedValueOnce({ data: { ...SAMPLE_SLOT, status: 'closed' } });
 
@@ -202,6 +203,46 @@ describe('CM-1C-B1 to B3 Company Manager Modules', () => {
       expect(api.patch).toHaveBeenCalledWith('/company-manager/slots/1/close');
       expect(screen.getByText(/is now closed to new applications/i)).toBeInTheDocument();
     });
+  });
+
+  it('B1: validates capacity and stipend limits before submitting', async () => {
+    renderAt('/company-manager/opportunities');
+
+    await waitFor(() => expect(screen.getByText('Software Engineering')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /New Opportunity/i }));
+    fireEvent.change(screen.getByLabelText(/Department/i), { target: { value: 'Security' } });
+    fireEvent.change(screen.getByLabelText(/Capacity/i), { target: { value: '501' } });
+    fireEvent.click(screen.getByLabelText(/Includes monthly stipend/i));
+    fireEvent.change(screen.getByLabelText(/Stipend Amount/i), { target: { value: '10000000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create Opportunity/i }));
+
+    expect(screen.getByText(/whole number between 1 and 500/i)).toBeInTheDocument();
+    expect(screen.getByText(/between 0 and 9,999,999.99/i)).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('B1: renders backend validation errors and sends status pagination filters', async () => {
+    api.post.mockRejectedValueOnce({
+      response: {
+        status: 422,
+        data: { message: 'The given data was invalid.', errors: { department: ['Department is already full.'] } },
+      },
+    });
+
+    renderAt('/company-manager/opportunities');
+    await waitFor(() => expect(screen.getByText('Software Engineering')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText(/Filter opportunities by status/i), { target: { value: 'closed' } });
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith('/company-manager/slots', {
+        params: { page: 1, per_page: 10, status: 'closed' },
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /New Opportunity/i }));
+    fireEvent.change(screen.getByLabelText(/Department/i), { target: { value: 'Security' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create Opportunity/i }));
+    await waitFor(() => expect(screen.getByText('Department is already full.')).toBeInTheDocument());
   });
 
   it('B1: shows empty state and error retry state', async () => {

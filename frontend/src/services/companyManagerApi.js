@@ -9,7 +9,11 @@ export const companyManagerApi = {
   // B1: Attachment Opportunities (Slots)
   getSlots: (params = {}) => api.get('/company-manager/slots', { params }).then((res) => res.data),
   getSlot: (slotId) => api.get(`/company-manager/slots/${slotId}`).then((res) => res.data),
-  createSlot: (payload) => api.post('/company-manager/slots', payload).then((res) => res.data),
+  // Laravel returns the create response as a JsonResource response ({ data: {...} }),
+  // while update/close return the resource object directly. Keep that transport
+  // difference inside the service so pages always receive an opportunity object.
+  createSlot: (payload) =>
+    api.post('/company-manager/slots', payload).then((res) => res.data?.data ?? res.data),
   updateSlot: (slotId, payload) => api.put(`/company-manager/slots/${slotId}`, payload).then((res) => res.data),
   closeSlot: (slotId) => api.patch(`/company-manager/slots/${slotId}/close`).then((res) => res.data),
   getSlotApplicants: (slotId, params = {}) =>

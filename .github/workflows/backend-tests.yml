@@ -2,7 +2,7 @@ name: Backend tests
 
 on:
   push:
-    branches: [main, "codex/**", feature/company-manager-portal, feature/company-manager-api, feature/company-manager-frontend]
+    branches: [main, "codex/**", feature/company-manager-portal, feature/company-manager-api, feature/company-manager-frontend, feature/company-manager-frontend-modules]
   pull_request:
     branches: [main]
 

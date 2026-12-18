@@ -91,8 +91,11 @@ export default function CompanyManagerOpportunityForm({
     } else if (isEditing && parsedCapacity < acceptedCount) {
       localErrors.capacity = [`Capacity cannot be less than ${acceptedCount} already accepted application(s).`];
     }
-    if (form.has_stipend && form.stipend_amount !== '' && Number(form.stipend_amount) < 0) {
-      localErrors.stipend_amount = ['Stipend amount cannot be negative.'];
+    if (form.has_stipend && form.stipend_amount !== '') {
+      const parsedStipend = Number(form.stipend_amount);
+      if (!Number.isFinite(parsedStipend) || parsedStipend < 0 || parsedStipend > 9999999.99) {
+        localErrors.stipend_amount = ['Stipend amount must be a number between 0 and 9,999,999.99.'];
+      }
     }
 
     if (Object.keys(localErrors).length > 0) {
