@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import api from '../axios';
 
 const AuthContext = createContext();
+const AUTH_SESSION_MARKER = 'indutrack.authenticated';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -10,6 +11,14 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const fetchUser = () => {
+    // Avoid an expected 401 request on every public-page load. The marker is
+    // only a client-side hint; the API remains the source of truth whenever a
+    // browser has successfully completed login in this session/profile.
+    if (window.sessionStorage.getItem(AUTH_SESSION_MARKER) !== '1') {
+      setLoading(false);
+      return Promise.resolve(null);
+    }
+
     return api.get('/profile')
       .then(res => {
         setUser(res.data.user || res.data); // depending on how profile returns
@@ -17,6 +26,7 @@ export function AuthProvider({ children }) {
         setContextStr(res.data.context || '');
       })
       .catch(() => {
+        window.sessionStorage.removeItem(AUTH_SESSION_MARKER);
         setUser(null);
         setRole(null);
         setContextStr('');
@@ -31,6 +41,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = (data) => {
+    window.sessionStorage.setItem(AUTH_SESSION_MARKER, '1');
     setUser(data.user);
     setRole(data.role);
     setContextStr(data.context || '');
@@ -43,6 +54,7 @@ export function AuthProvider({ children }) {
       console.error(e);
     }
     setUser(null);
+    window.sessionStorage.removeItem(AUTH_SESSION_MARKER);
     setRole(null);
     setContextStr('');
   };
