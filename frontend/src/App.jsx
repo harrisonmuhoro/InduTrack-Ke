@@ -80,7 +80,14 @@ function App() {
         <Route path="reports" element={<CompanyManagerReports />} />
         <Route path="profile" element={<CompanyManagerProfile />} />
       </Route>
-      <Route path="/supervisor" element={<SupervisorLayout />}>
+      <Route
+        path="/supervisor"
+        element={
+          <RoleRouteGuard allowedRoles={['academic_supervisor', 'institution_supervisor', 'company_supervisor', 'super_admin']}>
+            <SupervisorLayout />
+          </RoleRouteGuard>
+        }
+      >
         <Route index element={<SupervisorOverview />} />
         <Route path="visits" element={<SupervisorFieldVisits />} />
       </Route>

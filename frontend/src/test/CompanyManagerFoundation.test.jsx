@@ -231,6 +231,19 @@ describe('CM-1C-A Company Manager Foundation', () => {
     expect(screen.queryByText('Active Opportunities')).not.toBeInTheDocument();
   });
 
+  it('blocks company managers from rendering the supervisor portal', async () => {
+    render(
+      <MemoryRouter initialEntries={['/supervisor']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Active Opportunities')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Academic Supervisor — Dashboard')).not.toBeInTheDocument();
+  });
+
   it('loads company profile, handles successful update, and displays server validation errors', async () => {
     api.put.mockResolvedValueOnce({
       data: { ...DASHBOARD_PAYLOAD.company, name: 'Safaricom Kenya PLC', county: 'Kiambu' },
