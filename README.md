@@ -512,7 +512,8 @@ Data feeds institution analytics dashboard
 - Company Manager reports: opportunities, applications, placements, budget, and supervisor workload
 - Compliance monitoring dashboard
 - Completion certificate auto-generation
-- Remaining: verify institution-level exports and complete end-to-end acceptance evidence
+- Institution-level placement, compliance, and weighted-evaluation CSV exports
+- Remaining: complete end-to-end acceptance evidence across every role
 
 ### 🔄 Phase 5 — Production Readiness & Automation *(current priority)*
 - Automated email + SMS reminders (Africa's Talking)

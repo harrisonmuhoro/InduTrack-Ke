@@ -30,6 +30,7 @@ import InstitutionStudents from './pages/institution/InstitutionStudents';
 import InstitutionPartners from './pages/institution/InstitutionPartners';
 import InstitutionLogbooks from './pages/institution/InstitutionLogbooks';
 import InstitutionPlacements from './pages/institution/InstitutionPlacements';
+import InstitutionReports from './pages/institution/InstitutionReports';
 import SuperAdminLayout from './pages/superadmin/SuperAdminLayout';
 import OverviewPage from './pages/superadmin/OverviewPage';
 import InstitutionsPage from './pages/superadmin/InstitutionsPage';
@@ -97,6 +98,7 @@ function App() {
         <Route path="partners" element={<InstitutionPartners />} />
         <Route path="logbooks" element={<InstitutionLogbooks />} />
         <Route path="placements" element={<InstitutionPlacements />} />
+        <Route path="reports" element={<InstitutionReports />} />
       </Route>
       <Route path="/superadmin" element={<SuperAdminLayout />}>
         <Route index element={<OverviewPage />} />

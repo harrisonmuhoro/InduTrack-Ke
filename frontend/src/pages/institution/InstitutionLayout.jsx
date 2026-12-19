@@ -91,6 +91,17 @@ export default function InstitutionLayout() {
                         <span className="text-label-caps font-label-caps">Placement Tracker</span>
                     </NavLink>
                     <NavLink
+                        to="/institution/reports"
+                        className={({ isActive }) =>
+                            isActive
+                                ? 'flex items-center gap-3 bg-primary-container text-on-primary border-l-4 border-[#F59E0B] px-4 py-3 translate-x-1 transition-transform'
+                                : 'flex items-center gap-3 text-surface-variant/80 hover:text-surface hover:bg-primary-hover/20 transition-colors duration-200 px-4 py-3'
+                        }
+                    >
+                        <span className="material-symbols-outlined">bar_chart</span>
+                        <span className="text-label-caps font-label-caps">Reports &amp; Exports</span>
+                    </NavLink>
+                    <NavLink
                         to="/profile"
                         className={({ isActive }) =>
                             isActive

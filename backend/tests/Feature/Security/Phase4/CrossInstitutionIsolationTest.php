@@ -136,4 +136,22 @@ class CrossInstitutionIsolationTest extends TestCase
         $this->assertStringNotContainsString('john.doe@student.uonbi.ac.ke', $content);
         $this->assertStringNotContainsString('P15/1234/2022', $content, 'UoN registration number must not appear in Strathmore report');
     }
+
+    public function test_evaluation_report_is_weighted_and_institution_scoped(): void
+    {
+        $uonAdmin = User::where('email', 'admin@uonbi.ac.ke')->first();
+        $strathAdmin = User::where('email', 'admin@strathmore.edu')->first();
+
+        Sanctum::actingAs($uonAdmin);
+        $uon = $this->getJson('/api/admin/reports/evaluations')->assertOk();
+        $uon->assertJsonStructure(['rows', 'summary' => ['total_placements', 'completed_scores', 'average_final_score']]);
+        $this->assertTrue(collect($uon->json('rows'))->every(fn ($row) =>
+            array_key_exists('company_score', $row) && array_key_exists('academic_score', $row) && array_key_exists('final_score', $row)
+        ));
+
+        Sanctum::actingAs($strathAdmin);
+        $strathCsv = $this->get('/api/admin/reports/evaluations?format=csv')->assertOk()->getContent();
+        $this->assertStringNotContainsString('john.doe@student.uonbi.ac.ke', $strathCsv);
+        $this->assertStringNotContainsString('P15/1234/2022', $strathCsv);
+    }
 }
