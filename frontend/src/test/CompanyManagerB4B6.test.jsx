@@ -144,18 +144,39 @@ describe('CM-1C-B4 to B6 Company Manager Modules', () => {
   });
 
   it('B4: lists supervisors, issues an invitation without exposing tokens, deactivates and reactivates', async () => {
-    api.post.mockResolvedValueOnce({
-      data: {
-        message: 'Supervisor invitation issued successfully.',
-        invitation: {
+    let invitationHistory = [];
+    api.get.mockImplementation((url) => {
+      if (url === '/notifications') return Promise.resolve({ data: [] });
+      if (url === '/company-manager/supervisor-invitations') {
+        return Promise.resolve({
+          data: { data: invitationHistory, meta: { current_page: 1, last_page: 1, total: invitationHistory.length } },
+        });
+      }
+      if (url === '/company-manager/supervisors') {
+        return Promise.resolve({
+          data: { data: [ACTIVE_SUP, SECOND_SUP], meta: { current_page: 1, last_page: 1, total: 2, from: 1, to: 2 } },
+        });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    api.post.mockImplementationOnce(async () => {
+      invitationHistory = [
+        {
           id: 77,
-          company_id: 10,
           name: 'Mary Njeri',
           email: 'mary@safaricom.co.ke',
           department: 'Security',
+          status: 'pending',
           expires_at: '2026-12-25T10:00:00Z',
         },
-      },
+      ];
+      return {
+        data: {
+          message: 'Supervisor invitation issued successfully.',
+          invitation: invitationHistory[0],
+        },
+      };
     });
     api.patch
       .mockResolvedValueOnce({ data: { ...ACTIVE_SUP, is_active: false, deactivated_at: '2026-12-18T12:00:00Z' } })
@@ -181,6 +202,10 @@ describe('CM-1C-B4 to B6 Company Manager Modules', () => {
         department: 'Security',
       });
       expect(screen.getByText(/Latest invitation issued to Mary Njeri/i)).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByText('mary@safaricom.co.ke')).toBeInTheDocument();
+      expect(screen.getByText('Pending')).toBeInTheDocument();
     });
 
     // Manage & deactivate Jane Smith

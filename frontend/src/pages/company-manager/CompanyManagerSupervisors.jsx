@@ -186,6 +186,7 @@ export default function CompanyManagerSupervisors() {
         message: res.message || 'Supervisor invitation issued successfully.',
       });
       loadSupervisors();
+      loadInvitations();
     } catch (err) {
       const errors = err.response?.data?.errors;
       if (errors && typeof errors === 'object') {
@@ -390,7 +391,7 @@ export default function CompanyManagerSupervisors() {
         )}
 
         <p className="text-xs text-on-surface-variant mt-4 pt-3 border-t border-border">
-          Note: Pending invitation history and in-portal invitation acceptance are not yet exposed by the backend API.
+          Invitation status is tracked here; acceptance is completed from the emailed invitation link.
         </p>
       </div>
 
