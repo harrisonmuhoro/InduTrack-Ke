@@ -505,7 +505,7 @@ Data feeds institution analytics dashboard
 - Field visit module
 - In-portal messaging
 
-### 🔄 Phase 4 — Evaluation, Reporting & Completion *(in progress)*
+### ✅ Phase 4 — Evaluation, Reporting & Completion
 - Evaluation form submission (both supervisor types)
 - Grade aggregation and weighting
 - Institution admin reports and compliance monitoring
@@ -513,7 +513,6 @@ Data feeds institution analytics dashboard
 - Compliance monitoring dashboard
 - Completion certificate auto-generation
 - Institution-level placement, compliance, and weighted-evaluation CSV exports
-- Remaining: complete end-to-end acceptance evidence across every role
 
 ### 🔄 Phase 5 — Production Readiness & Automation *(current priority)*
 - Automated email + SMS reminders (Africa's Talking)
