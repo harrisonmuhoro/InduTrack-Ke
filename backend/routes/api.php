@@ -28,12 +28,15 @@ use App\Http\Controllers\VerificationController;
 use App\Http\Controllers\SupervisorInvitationController;
 
 // ─── Public Auth Routes ──────────────────────────────────────────────────────
-Route::middleware('throttle:60,1')->group(function () {
+// These endpoints establish or mutate the first-party cookie session. Keep the
+// session and CSRF contract explicit instead of relying only on Sanctum's
+// conditional statefulApi middleware.
+Route::middleware(['web', 'throttle:60,1'])->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register']);
     Route::post('/auth/login',    [AuthController::class, 'login']);
 });
 // Password-authenticated but not yet signed-in 2FA session challenge.
-Route::middleware('throttle:10,1')->group(function () {
+Route::middleware(['web', 'throttle:10,1'])->group(function () {
     Route::post('/auth/2fa/setup',  [AuthController::class, 'setup2fa']);
     Route::post('/auth/2fa/verify', [AuthController::class, 'verify2fa']);
     Route::post('/auth/supervisor-invitations/accept', [SupervisorInvitationController::class, 'accept']);

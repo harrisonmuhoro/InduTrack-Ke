@@ -32,6 +32,7 @@ export default function SupervisorInvitationAcceptance() {
 
     setSaving(true);
     try {
+      await api.get('/sanctum/csrf-cookie', { baseURL: 'http://localhost:8000' });
       await api.post('/auth/supervisor-invitations/accept', {
         token,
         name: name.trim() || null,

@@ -17,6 +17,7 @@ vi.mock('../axios', () => ({
 describe('Mixed-role activation enforcement with real AuthProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.sessionStorage.setItem('indutrack.authenticated', '1');
   });
 
   it('redirects to /login when backend rejects mixed-role session /profile with HTTP 403', async () => {
