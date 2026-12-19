@@ -408,6 +408,99 @@ class InstitutionController extends Controller
         return response()->json($data);
     }
 
+    /**
+     * Institution-scoped evaluation and weighted-grade report.
+     *
+     * The company supervisor rubric is normalized from 1–5 to 0–100 and is
+     * weighted equally with the academic grade (also 0–100). If an academic
+     * grade has not been recorded yet, the academic supervisor rubric is used
+     * as its normalized provisional score.
+     */
+    public function reportEvaluations(Request $request)
+    {
+        $user = $request->user();
+        $instId = $this->resolveInstitutionId($request);
+
+        $placements = Placement::with([
+            'student.user',
+            'company',
+            'period',
+            'evaluations' => fn ($query) => $query->whereNotNull('submitted_at'),
+        ])
+            ->when(!$user->isSuperAdmin(), fn ($query) =>
+                $query->whereHas('student', fn ($student) => $student->where('institution_id', $instId))
+            )
+            ->latest()
+            ->get();
+
+        $rows = $placements->map(function (Placement $placement) {
+            $companyEvaluation = $placement->evaluations->firstWhere('evaluator_type', 'company_supervisor');
+            $academicEvaluation = $placement->evaluations->firstWhere('evaluator_type', 'academic_supervisor');
+            $companyScore = $companyEvaluation?->total_score !== null
+                ? round(((float) $companyEvaluation->total_score / 5) * 100, 2)
+                : null;
+            $academicScore = $placement->academic_grade !== null
+                ? (float) $placement->academic_grade
+                : ($academicEvaluation?->total_score !== null
+                    ? round(((float) $academicEvaluation->total_score / 5) * 100, 2)
+                    : null);
+            $finalScore = $companyScore !== null && $academicScore !== null
+                ? round(($companyScore * 0.5) + ($academicScore * 0.5), 2)
+                : null;
+
+            return [
+                'placement_id' => $placement->id,
+                'student' => $placement->student?->user?->name,
+                'registration_number' => $placement->student?->reg_number,
+                'company' => $placement->company?->name,
+                'period' => $placement->period?->name,
+                'status' => $placement->status,
+                'company_score' => $companyScore,
+                'academic_score' => $academicScore,
+                'final_score' => $finalScore,
+                'company_evaluation_submitted' => $companyEvaluation !== null,
+                'academic_evaluation_submitted' => $academicEvaluation !== null || $placement->academic_grade !== null,
+            ];
+        });
+
+        if ($request->format === 'csv') {
+            $lines = [[
+                'Student', 'Registration Number', 'Company', 'Period', 'Status',
+                'Company Score', 'Academic Score', 'Final Score',
+            ]];
+            foreach ($rows as $row) {
+                $lines[] = [
+                    $row['student'], $row['registration_number'], $row['company'], $row['period'],
+                    $row['status'], $row['company_score'], $row['academic_score'], $row['final_score'],
+                ];
+            }
+
+            $stream = fopen('php://temp', 'r+');
+            foreach ($lines as $line) {
+                fputcsv($stream, $line);
+            }
+            rewind($stream);
+            $csv = stream_get_contents($stream);
+            fclose($stream);
+
+            return response($csv, 200, [
+                'Content-Type' => 'text/csv',
+                'Content-Disposition' => 'attachment; filename="evaluations_report.csv"',
+            ]);
+        }
+
+        return response()->json([
+            'rows' => $rows->values(),
+            'summary' => [
+                'total_placements' => $rows->count(),
+                'company_evaluations' => $rows->where('company_evaluation_submitted', true)->count(),
+                'academic_evaluations' => $rows->where('academic_evaluation_submitted', true)->count(),
+                'completed_scores' => $rows->whereNotNull('final_score')->count(),
+                'average_final_score' => $rows->whereNotNull('final_score')->avg('final_score'),
+            ],
+        ]);
+    }
+
     // ─── Document Review ─────────────────────────────────────────────────────────
 
     public function reviewDocument(Request $request, $id)

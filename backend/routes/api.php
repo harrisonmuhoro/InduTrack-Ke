@@ -204,6 +204,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
         Route::put('/flags/{id}/resolve',          [InstitutionController::class, 'resolveFlag']);
         Route::get('/reports/placements',          [InstitutionController::class, 'reportPlacements']);
         Route::get('/reports/compliance',          [InstitutionController::class, 'reportCompliance']);
+        Route::get('/reports/evaluations',         [InstitutionController::class, 'reportEvaluations']);
         Route::put('/documents/{id}/review',       [InstitutionController::class, 'reviewDocument']);
     });
 
