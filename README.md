@@ -498,28 +498,32 @@ Data feeds institution analytics dashboard
 - PDF offer letter generation
 - Document upload system
 
-### 🔄 Phase 3 — Logbook & Supervision *(in progress)*
+### ✅ Phase 3 — Logbook & Supervision
 - Digital logbook with 72-hour lock
 - Academic supervisor logbook review
 - Company supervisor weekly log
 - Field visit module
 - In-portal messaging
 
-### ⏳ Phase 4 — Evaluation & Reporting
+### 🔄 Phase 4 — Evaluation, Reporting & Completion *(in progress)*
 - Evaluation form submission (both supervisor types)
 - Grade aggregation and weighting
-- Institution admin reports and CSV/PDF exports
+- Institution admin reports and compliance monitoring
+- Company Manager reports: opportunities, applications, placements, budget, and supervisor workload
 - Compliance monitoring dashboard
 - Completion certificate auto-generation
+- Remaining: verify institution-level exports and complete end-to-end acceptance evidence
 
-### ⏳ Phase 5 — Automation & Polish
+### 🔄 Phase 5 — Production Readiness & Automation *(current priority)*
 - Automated email + SMS reminders (Africa's Talking)
 - Escalation pipeline (7-day → 2-week → 3-week tiers)
 - Anonymous company rating system
 - Performance optimization and security audit
+- Production environment validation: CORS, cookie domains, mail, queues, storage, migrations, and workers
+- Browser acceptance across every role and responsive/mobile regression testing
 - Production deployment
 
-### ✅ CM-1C / CM-1D / CM-1E — Company Manager & Authentication Stabilization
+### ✅ CM-1C / CM-1D / CM-1E — Completed Stabilization Milestones
 - Company Manager B1–B6 modules and tenant-scoped API workflows
 - Supervisor invitation acceptance, lifecycle history, revocation, resend, and expiry handling
 - Supervisor placement assignment and historical reassignment management
@@ -527,6 +531,14 @@ Data feeds institution analytics dashboard
 - Browser-level Company Manager acceptance verification
 - Explicit Laravel session/CSRF middleware contract for login, registration, 2FA, and invitation acceptance
 - Authentication regression tests, MySQL concurrency checks, and frontend session-bootstrap coverage
+- Protected-main PR checks and merge verification
+
+### 📌 Next Acceptance Gate — CM-1F
+- Complete realistic browser testing for student, company manager, company supervisor, academic supervisor, institution admin, and super admin workflows
+- Verify invitation email delivery, new-account acceptance, existing-account ownership, 2FA setup, OTP verification, and expiry handling
+- Prove tenant isolation across two companies through browser and API scenarios
+- Run production-like configuration and migration checks
+- Complete responsive/mobile checks and regression-test the Industry Supervisor portal
 
 ### 🔮 v2 — Future
 - AI-powered smart matching engine (skills + county + historical success rate)
