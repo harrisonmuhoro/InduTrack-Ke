@@ -4,7 +4,7 @@
 
 ### *Connecting Students. Empowering Industry.*
 
-[![Laravel](https://img.shields.io/badge/Laravel-11-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com)
+[![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com)
 [![React](https://img.shields.io/badge/React-Vite-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
 [![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://mysql.com)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
@@ -37,6 +37,7 @@ Industrial attachment in Kenya is broken. Here's what InduTrack KE fixes:
 
 ### 🔐 Authentication & Security
 - Role-based registration and login (6 distinct roles)
+- Cookie-based Laravel Sanctum sessions with explicit session and CSRF middleware
 - Email verification with expiring tokenized links
 - **Opt-in Two-Factor Authentication** (Google Authenticator / TOTP)
 - API rate limiting and account lockout on repeated failures
@@ -77,13 +78,29 @@ Industrial attachment in Kenya is broken. Here's what InduTrack KE fixes:
 - Company analytics: slot utilization, applicant-to-acceptance ratios, student performance averages
 - Anonymous company ratings submitted by students after attachment completion
 
+### 🏢 Company Manager Portal
+- Company-scoped dashboard and profile management
+- Opportunity/attachment-slot creation, editing, closing, filtering, and pagination
+- Applicant search, opportunity/status filters, detail review, shortlist, accept, and reject workflows
+- Placement visibility with student, institution, supervisor, progress counts, and assignment history
+- Supervisor lifecycle management: invitations, acceptance, activation/deactivation, revocation, resend, expiry, and audit history
+- Supervisor assignment, reassignment, unassignment, company validation, and historical records
+- Company reports for opportunities, applications, placements, committed stipend budget, and supervisor workload
+- Report filter scope is explicitly disclosed where a filter applies only to selected report sections
+
+### ✅ Recent Stabilization Work
+- **CM-1C:** Company Manager frontend modules B1–B6 completed and merged, including API integration, validation, tenant-scoped workflows, invitation lifecycle, assignment management, and reports.
+- **CM-1D:** Live Company Manager acceptance checks, role-route protection, invitation-history fixes, and supervisor-portal regression checks completed.
+- **CM-1E:** Session-dependent authentication routes now use explicit Laravel `web` middleware; invitation acceptance initializes CSRF; public pages no longer probe the protected profile endpoint before login.
+- Live verification covered Company Manager login, dashboard, profile, applicants, reports, and protected API requests.
+
 ---
 
 ## 🏗 Architecture
 
 ```
 InduTrack-Ke/
-├── backend/          # Laravel 11 — RESTful API
+├── backend/          # Laravel 13 — RESTful API
 │   ├── app/
 │   │   ├── Http/Controllers/
 │   │   ├── Models/
@@ -106,11 +123,11 @@ InduTrack-Ke/
 
 | Layer | Technology | Why |
 |---|---|---|
-| **Backend API** | Laravel 11 | RBAC, queues, file storage, mail — all built-in |
+| **Backend API** | Laravel 13 | RBAC, queues, file storage, mail — all built-in |
 | **Frontend** | React + Vite | Dynamic dashboards with role-conditional UI |
 | **Styling** | Tailwind CSS | Consistent design system without overhead |
 | **Database** | MySQL 8 | Relational data with complex joins across roles and placements |
-| **Auth** | Laravel Sanctum + Google2FA | Token-based, lightweight, API-ready with optional 2FA |
+| **Auth** | Laravel Sanctum sessions + Google2FA | Stateful first-party browser authentication with optional TOTP 2FA |
 | **PDF Generation** | Barryvdh DomPDF | Offer letters, certificates, logbook exports |
 | **Email** | Resend / SMTP | Transactional emails — verification, notifications |
 | **SMS** | Africa's Talking | Kenya-optimized mobile reminders |
@@ -253,16 +270,16 @@ php artisan queue:work --tries=3
 
 ## 🧪 Default Testing Accounts
 
-After running `php artisan migrate:fresh --seed`, the following accounts are available:
+After running `php artisan migrate:fresh --seed`, the seeded development accounts use `password123`:
 
 | Role | Email | Password |
 |---|---|---|
-| Student | `student@example.com` | `password` |
-| Company | `company@example.com` | `password` |
-| Company Supervisor | `company_supervisor@example.com` | `password` |
-| Institution Supervisor | `supervisor@example.com` | `password` |
-| Institution Admin | `admin@example.com` | `password` |
-| Super Admin | `superadmin@example.com` | `password` |
+| Student | `john.doe@student.uonbi.ac.ke` | `password123` |
+| Company Manager | `hr@safaricom.co.ke` | `password123` |
+| Company Supervisor | `jane.smith@safaricom.co.ke` | `password123` |
+| Academic Supervisor | `supervisor@uonbi.ac.ke` | `password123` |
+| Institution Admin | `admin@uonbi.ac.ke` | `password123` |
+| Super Admin | `superadmin@indutrack.ke` | `password123` |
 
 > ⚠️ **Never use these credentials in production.** Rotate all passwords and API keys before deployment.
 
@@ -270,9 +287,9 @@ After running `php artisan migrate:fresh --seed`, the following accounts are ava
 
 ## 🔌 API Overview
 
-**Base URL:** `https://api.indutrack.ke/v1`
+**Local base URL:** `http://localhost:8000/api`
 
-All endpoints require a Bearer token from `/auth/login` unless otherwise noted.
+The browser frontend uses Laravel Sanctum's stateful session cookie. Before a state-changing request, first request `/sanctum/csrf-cookie`, preserve the returned cookies, and send the decoded `XSRF-TOKEN` as `X-XSRF-TOKEN`. The frontend Axios client is configured with `withCredentials: true` and `withXSRFToken: true`.
 
 ### Authentication
 
@@ -280,10 +297,12 @@ All endpoints require a Bearer token from `/auth/login` unless otherwise noted.
 POST   /auth/register
 POST   /auth/login
 POST   /auth/logout
-POST   /auth/refresh
-POST   /auth/password/forgot
-POST   /auth/password/reset
-POST   /auth/verify-email/{token}
+POST   /auth/2fa/setup
+POST   /auth/2fa/verify
+POST   /auth/2fa/toggle
+GET    /profile
+PUT    /profile
+POST   /auth/supervisor-invitations/accept
 ```
 
 ### Student
@@ -315,6 +334,25 @@ GET    /companies/slots/{id}/applicants
 PUT    /companies/applicants/{id}/status
 GET    /companies/students
 POST   /companies/evaluations
+```
+
+### Company Manager
+
+```
+GET    /company-manager/dashboard
+GET    /company-manager/company
+GET    /company-manager/slots
+POST   /company-manager/slots
+GET    /company-manager/applicants
+PATCH  /company-manager/applicants/{id}/status
+GET    /company-manager/placements
+PUT    /company-manager/placements/{id}/supervisor
+DELETE /company-manager/placements/{id}/supervisor
+GET    /company-manager/supervisors
+POST   /company-manager/supervisors/invitations
+GET    /company-manager/supervisor-invitations
+PATCH  /company-manager/supervisor-invitations/{id}/resend
+GET    /company-manager/reports
 ```
 
 ### Supervisors
@@ -368,6 +406,26 @@ notifications           — user_id, type, content, read_at, created_at
 messages                — sender_id, receiver_id, context_type, context_id, body
 audit_logs              — actor_id, action, model, model_id, old/new values, ip
 ```
+
+---
+
+## 🧪 Verification Status
+
+The merged authentication and Company Manager stabilization work has been verified with:
+
+- Full Laravel suite: **186 passed**, with 4 tests skipped only when the environment is not configured for MySQL concurrency.
+- MySQL/InnoDB concurrency suite: **4 passed**.
+- MySQL invitation-acceptance concurrency test: **1 passed**.
+- Frontend tests: **29 passed**.
+- Production frontend build: **passed**.
+- Live browser checks: Company Manager login, dashboard, profile, applicants, reports, and protected API session flow.
+- Live browser console: no 401/422 authentication errors after the session bootstrap fix.
+
+The repository's required GitHub checks passed for the merged CM-1E pull request.
+
+### Local development caveats
+
+The included workstation configuration is development-oriented (`APP_ENV=local`, `APP_DEBUG=true`, log mail, database queue, and local storage). A production deployment must provide hardened environment values, a real mail transport, queue workers, storage configuration and link, cookie/CORS domains, migrations, and cached Laravel configuration.
 
 ---
 
@@ -461,6 +519,15 @@ Data feeds institution analytics dashboard
 - Performance optimization and security audit
 - Production deployment
 
+### ✅ CM-1C / CM-1D / CM-1E — Company Manager & Authentication Stabilization
+- Company Manager B1–B6 modules and tenant-scoped API workflows
+- Supervisor invitation acceptance, lifecycle history, revocation, resend, and expiry handling
+- Supervisor placement assignment and historical reassignment management
+- Company reports with explicit filter semantics and workload reporting
+- Browser-level Company Manager acceptance verification
+- Explicit Laravel session/CSRF middleware contract for login, registration, 2FA, and invitation acceptance
+- Authentication regression tests, MySQL concurrency checks, and frontend session-bootstrap coverage
+
 ### 🔮 v2 — Future
 - AI-powered smart matching engine (skills + county + historical success rate)
 - Sentiment analysis on logbook entries for early intervention
@@ -473,7 +540,7 @@ Data feeds institution analytics dashboard
 ## 🔒 Security
 
 - **Passwords:** bcrypt (cost factor ≥ 12)
-- **Tokens:** JWT — 15-minute access + 7-day refresh with rotation on use
+- **Sessions:** Laravel Sanctum stateful, cookie-based authentication for the first-party browser client
 - **2FA:** TOTP enforced for all admin roles; opt-in for students and companies
 - **SQL:** Eloquent ORM with parameterized queries — no raw SQL with user input
 - **XSS:** Content Security Policy headers + React output escaping
