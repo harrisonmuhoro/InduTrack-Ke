@@ -36,7 +36,7 @@ class CompanyPolicy
         }
 
         // Company manager of this exact company (strict relationship via users.company_id)
-        if ($user->isCompany() && $user->company_id === $company->id) {
+        if ($user->isCompany() && $user->hasConsistentCompanyScope() && $user->company_id === $company->id) {
             return true;
         }
 
@@ -90,7 +90,7 @@ class CompanyPolicy
         }
 
         // Strictly only the company manager via direct company_id relationship
-        return $user->isCompany() && $user->company_id === $company->id;
+        return $user->isCompany() && $user->hasConsistentCompanyScope() && $user->company_id === $company->id;
     }
 
     /**
@@ -104,7 +104,7 @@ class CompanyPolicy
             return true;
         }
 
-        return $user->isCompany() && $user->company_id === $company->id;
+        return $user->isCompany() && $user->hasConsistentCompanyScope() && $user->company_id === $company->id;
     }
 
     /**

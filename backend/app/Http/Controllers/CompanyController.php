@@ -22,7 +22,7 @@ class CompanyController extends Controller
     {
         $user = $request->user();
 
-        if ($user->isCompany()) {
+        if ($user->isCompany() && $user->hasConsistentCompanyScope()) {
             return $user->company_id ? Company::find($user->company_id) : null;
         }
 

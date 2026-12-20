@@ -22,7 +22,7 @@ class ApplicationPolicy
         }
 
         // Company hosting the slot
-        if ($user->isCompany() && $application->slot) {
+        if ($user->isCompany() && $user->hasConsistentCompanyScope() && $application->slot) {
             return $user->company_id !== null && $application->slot->company_id === $user->company_id;
         }
 
@@ -45,7 +45,7 @@ class ApplicationPolicy
         }
 
         // Only company manager (company_supervisor cannot change application decisions)
-        if ($user->isCompany() && $application->slot) {
+        if ($user->isCompany() && $user->hasConsistentCompanyScope() && $application->slot) {
             return $user->company_id !== null && $application->slot->company_id === $user->company_id;
         }
 
@@ -70,7 +70,7 @@ class ApplicationPolicy
             return true;
         }
 
-        if ($user->isCompany() && $application->slot) {
+        if ($user->isCompany() && $user->hasConsistentCompanyScope() && $application->slot) {
             return $user->company_id !== null && $application->slot->company_id === $user->company_id;
         }
 

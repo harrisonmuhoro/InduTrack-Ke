@@ -34,7 +34,7 @@ class PlacementPolicy
         }
 
         // Company manager
-        if ($user->isCompany() && $placement->company_id === $user->getCompanyId()) {
+        if ($user->isCompany() && $user->hasConsistentCompanyScope() && $placement->company_id === $user->company_id) {
             return true;
         }
 
