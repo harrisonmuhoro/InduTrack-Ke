@@ -76,11 +76,17 @@ describe('actual App.jsx company portal routing', () => {
   it.each([
     ['student', '/company', 'Student Portal'],
     ['institution_admin', '/company-manager', 'Institution Portal'],
-    ['super_admin', '/company', 'Administrative Portal'],
+    ['super_admin', '/company-manager', 'Administrative Portal'],
   ])('preserves the existing home redirect for %s', async (role, path, expected) => {
     api.get.mockResolvedValue({ data: { user: { id: 3, name: 'User' }, role } });
     renderApplication(path);
     expect(await screen.findByText(expected)).toBeInTheDocument();
+  });
+
+  it('preserves the super-admin weekly-log portal workflow', async () => {
+    api.get.mockResolvedValue({ data: { user: { id: 9, name: 'Administrator' }, role: 'super_admin' } });
+    renderApplication('/company');
+    expect(await screen.findByText('Industry Supervisor Portal')).toBeInTheDocument();
   });
 
   it('does not flash protected portal content while authentication bootstraps', async () => {

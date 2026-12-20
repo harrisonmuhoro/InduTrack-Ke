@@ -58,7 +58,7 @@ function App() {
         <Route path="evaluation" element={<CompanyEvaluation />} />
         <Route path="results" element={<StudentEvaluationResults />} />
       </Route>
-      <Route path="/company" element={<RoleRouteGuard allowedRoles={['company_supervisor']}><CompanyLayout /></RoleRouteGuard>}>
+      <Route path="/company" element={<RoleRouteGuard allowedRoles={['company_supervisor', 'super_admin']}><CompanyLayout /></RoleRouteGuard>}>
         <Route index element={<CompanyOverview />} />
         <Route path="applicants" element={<Navigate to="/company" replace />} />
         <Route path="evaluate" element={<CompanyEvaluationForm />} />

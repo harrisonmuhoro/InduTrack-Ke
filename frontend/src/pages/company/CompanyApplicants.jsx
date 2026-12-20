@@ -5,6 +5,7 @@ import api from '../../axios';
 export default function CompanyApplicants() {
   const [applicants, setApplicants] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState(null);
   const [searchParams] = useSearchParams();
   const slotId = searchParams.get('slot');
 
@@ -12,7 +13,12 @@ export default function CompanyApplicants() {
     const url = slotId ? `/companies/slots/${slotId}/applicants` : '/companies/applicants';
     api.get(url)
       .then(res => setApplicants(res.data))
-      .catch(err => console.error(err))
+      .catch(err => {
+        console.error(err);
+        setErrorMessage(err.response?.status === 403
+          ? 'Applicant access is no longer available in this portal. Company managers should use the Company Manager portal.'
+          : 'Unable to load applicants. Please try again.');
+      })
       .finally(() => setLoading(false));
   }, [slotId]);
 
@@ -39,8 +45,9 @@ export default function CompanyApplicants() {
       <p className="text-[var(--color-text-secondary)] mb-6">Review and manage incoming attachment applications.</p>
 
       {loading && <p className="text-[var(--color-text-secondary)]">Loading applicants...</p>}
+      {errorMessage && <p role="alert" className="rounded-lg bg-error-container/30 text-error p-4 mb-4">{errorMessage}</p>}
 
-      <div className="space-y-4">
+      {!errorMessage && <div className="space-y-4">
         {applicants.map(app => (
           <div key={app.id} className="bg-[var(--color-surface)] p-5 rounded-xl border border-[var(--color-border)] shadow-sm">
             <div className="flex items-center justify-between">
@@ -82,7 +89,7 @@ export default function CompanyApplicants() {
             <p className="text-[var(--color-text-secondary)]">No applicants yet for this slot.</p>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

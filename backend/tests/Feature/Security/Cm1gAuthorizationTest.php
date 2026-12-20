@@ -202,4 +202,22 @@ class Cm1gAuthorizationTest extends TestCase
         $response = $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password123']);
         $response->assertOk()->assertJsonPath('roles', ['company', 'company_supervisor']);
     }
+
+    public function test_super_admin_can_submit_weekly_log_for_an_assigned_placement(): void
+    {
+        $company = $this->company('Company A');
+        $student = $this->student('Alice');
+        $supervisor = $this->actor('company_supervisor');
+        $assignment = CompanySupervisor::create(['user_id' => $supervisor->id, 'company_id' => $company->id, 'is_active' => true]);
+        $placement = Placement::create([
+            'student_id' => $student->id, 'company_id' => $company->id,
+            'company_supervisor_id' => $assignment->id, 'status' => 'active',
+        ]);
+        Sanctum::actingAs($this->actor('super_admin'));
+        $this->postJson('/api/supervisors/weekly-logs', [
+            'placement_id' => $placement->id, 'week_number' => 1,
+            'conduct_score' => 4, 'attendance_score' => 4,
+        ])->assertCreated();
+        $this->assertDatabaseHas('weekly_logs', ['placement_id' => $placement->id, 'company_supervisor_id' => $assignment->id]);
+    }
 }
