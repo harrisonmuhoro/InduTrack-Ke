@@ -24,6 +24,12 @@ class ApplicantResource extends JsonResource
                     'year_of_study'    => $this->student->year_of_study,
                     'name'             => $this->student->user?->name,
                     'email'            => $this->student->user?->email,
+                    // Keep the legacy nested shape while exposing the flattened fields
+                    // used by the Company Manager resource.
+                    'user'             => $this->student->user ? [
+                        'name'  => $this->student->user->name,
+                        'email' => $this->student->user->email,
+                    ] : null,
                     'institution_name' => $this->student->institution?->name,
                 ];
             }),

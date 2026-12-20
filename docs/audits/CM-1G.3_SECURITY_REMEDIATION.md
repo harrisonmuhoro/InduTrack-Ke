@@ -9,7 +9,7 @@
 
 The final workflow follow-up also preserves the super-admin weekly-log dashboard through the guarded `/company` supervisor portal, reports mixed-role assignment conflicts explicitly in the UI, and gives legacy applicant bundles a clear replacement message when the retired endpoint returns 403. These changes are covered by `CompanySupervisorWorkflow.test.jsx` and the CM-1G authorization feature tests.
 
-The rollout should deploy the backend restriction and frontend compatibility message together, then invalidate the frontend asset cache or release a versioned bundle. During the transition, the API continues returning 403 for unauthorized legacy applicant calls, while an older bundle receives a clear replacement message instead of treating the response as an empty inbox.
+The rollout should deploy the response-shape compatibility and frontend changes before enabling the legacy endpoint restriction, then invalidate the frontend asset cache or release a versioned bundle. The API preserves both flattened and legacy nested student fields for successful responses. Unauthorized legacy calls continue returning 403. A newly deployed bundle shows the replacement message, while stale bundles must be expired through cache invalidation before the restriction is enabled because old JavaScript cannot display newly added error handling.
 
 ## Findings addressed
 

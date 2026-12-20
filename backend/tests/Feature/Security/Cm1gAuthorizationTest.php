@@ -60,7 +60,7 @@ class Cm1gAuthorizationTest extends TestCase
         $managerB = $this->actor('company', ['company_id' => $companyB->id]);
 
         Sanctum::actingAs($managerA);
-        $this->getJson('/api/companies/applicants')->assertOk()->assertJsonFragment(['id' => $applicationA->id])->assertJsonMissing(['id' => $applicationB->id])->assertJsonFragment(['name' => 'Alice'])->assertJsonMissing(['name' => 'Bob']);
+        $this->getJson('/api/companies/applicants')->assertOk()->assertJsonFragment(['id' => $applicationA->id])->assertJsonMissing(['id' => $applicationB->id])->assertJsonFragment(['name' => 'Alice'])->assertJsonFragment(['user' => ['name' => 'Alice', 'email' => 'alice@student.test']])->assertJsonMissing(['name' => 'Bob']);
         $this->getJson("/api/companies/slots/{$applicationA->slot_id}/applicants")->assertOk()->assertJsonFragment(['id' => $applicationA->id]);
         $this->getJson("/api/companies/slots/{$applicationB->slot_id}/applicants")->assertNotFound()->assertJsonMissing(['name' => 'Bob']);
         $this->putJson("/api/applications/{$applicationB->id}/status", ['status' => 'accepted'])->assertForbidden();
@@ -213,7 +213,10 @@ class Cm1gAuthorizationTest extends TestCase
             'student_id' => $student->id, 'company_id' => $company->id,
             'company_supervisor_id' => $assignment->id, 'status' => 'active',
         ]);
-        Sanctum::actingAs($this->actor('super_admin'));
+        $admin = $this->actor('super_admin', ['password' => bcrypt('password123')]);
+        $this->postJson('/api/auth/login', [
+            'email' => $admin->email, 'password' => 'password123',
+        ])->assertOk()->assertJsonPath('role', 'super_admin');
         $this->postJson('/api/supervisors/weekly-logs', [
             'placement_id' => $placement->id, 'week_number' => 1,
             'conduct_score' => 4, 'attendance_score' => 4,

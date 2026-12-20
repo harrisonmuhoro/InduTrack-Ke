@@ -33,4 +33,25 @@ describe('legacy supervisor workflow states', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Applicant access is no longer available/i);
     expect(screen.queryByText('No applicants yet for this slot.')).not.toBeInTheDocument();
   });
+
+  it('renders a successful legacy applicant response with the resource shape', async () => {
+    api.get.mockResolvedValue({ data: [{
+      id: 17,
+      status: 'submitted',
+      cover_letter: 'Application details',
+      student: { name: 'Alice Applicant', email: 'alice@example.test', reg_number: 'A/001/2026', department: 'Computing' },
+    }] });
+    render(<MemoryRouter><CompanyApplicants /></MemoryRouter>);
+    expect(await screen.findByText('Alice Applicant')).toBeInTheDocument();
+  });
+
+  it('renders the legacy nested student shape during rollout compatibility', async () => {
+    api.get.mockResolvedValue({ data: [{
+      id: 18,
+      status: 'submitted',
+      student: { user: { name: 'Nested Applicant' }, reg_number: 'N/001/2026', department: 'Computing' },
+    }] });
+    render(<MemoryRouter><CompanyApplicants /></MemoryRouter>);
+    expect(await screen.findByText('Nested Applicant')).toBeInTheDocument();
+  });
 });

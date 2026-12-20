@@ -8,6 +8,7 @@ export default function CompanyApplicants() {
   const [errorMessage, setErrorMessage] = useState(null);
   const [searchParams] = useSearchParams();
   const slotId = searchParams.get('slot');
+  const studentName = app => app.student?.name ?? app.student?.user?.name ?? 'Student';
 
   useEffect(() => {
     const url = slotId ? `/companies/slots/${slotId}/applicants` : '/companies/applicants';
@@ -53,10 +54,10 @@ export default function CompanyApplicants() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <div className="h-12 w-12 rounded-full bg-primary-subtle flex items-center justify-center text-primary font-bold text-lg">
-                  {app.student?.user?.name?.charAt(0) ?? 'S'}
+                  {studentName(app).charAt(0)}
                 </div>
                 <div>
-                  <h3 className="font-bold text-[var(--color-text-primary)]">{app.student?.user?.name ?? 'Student'}</h3>
+                  <h3 className="font-bold text-[var(--color-text-primary)]">{studentName(app)}</h3>
                   <p className="text-sm text-[var(--color-text-secondary)]">{app.student?.reg_number} · {app.student?.department}</p>
                   <p className="text-sm text-[var(--color-text-secondary)] mt-1">{app.cover_letter?.substring(0, 80)}...</p>
                 </div>
