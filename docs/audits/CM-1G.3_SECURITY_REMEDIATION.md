@@ -5,6 +5,10 @@
 **Scope:** Mixed-role authorization, supervisor placement isolation and authentication role payloads  
 **Status:** Implemented, validated and awaiting final independent review
 
+## CM-1G.4 follow-up
+
+The final workflow follow-up also preserves the super-admin weekly-log dashboard through the guarded `/company` supervisor portal, reports mixed-role assignment conflicts explicitly in the UI, and gives legacy applicant bundles a clear replacement message when the retired endpoint returns 403. These changes are covered by `CompanySupervisorWorkflow.test.jsx` and the CM-1G authorization feature tests.
+
 ## Findings addressed
 
 CM-1G.3 addressed four review findings.
