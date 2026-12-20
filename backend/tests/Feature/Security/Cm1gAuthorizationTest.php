@@ -85,12 +85,18 @@ class Cm1gAuthorizationTest extends TestCase
         $this->getJson("/api/applications/{$application->id}/offer")->assertForbidden();
     }
 
-    public function test_super_admin_can_read_actual_applicants(): void
+    public function test_super_admin_requires_company_context_and_stays_company_scoped(): void
     {
         $companyA = $this->company('Company A'); $companyB = $this->company('Company B');
         $applicationA = $this->application($companyA, $this->student('Alice')); $applicationB = $this->application($companyB, $this->student('Bob'));
-        Sanctum::actingAs($this->actor('super_admin'));
-        $this->getJson('/api/companies/applicants')->assertOk()->assertJsonFragment(['id' => $applicationA->id])->assertJsonFragment(['id' => $applicationB->id]);
+        $admin = $this->actor('super_admin');
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/companies/applicants')->assertForbidden();
+
+        $admin->forceFill(['company_id' => $companyB->id])->save();
+        Sanctum::actingAs($admin->fresh());
+        $this->getJson('/api/companies/applicants')->assertOk()->assertJsonMissing(['id' => $applicationA->id])->assertJsonFragment(['id' => $applicationB->id]);
+        $this->getJson("/api/companies/slots/{$applicationA->slot_id}/applicants")->assertNotFound();
         $this->getJson("/api/companies/slots/{$applicationB->slot_id}/applicants")->assertOk()->assertJsonFragment(['id' => $applicationB->id]);
     }
 
@@ -120,6 +126,7 @@ class Cm1gAuthorizationTest extends TestCase
         $mixed = $this->actor(['company', 'company_supervisor'], ['company_id' => $companyB->id]);
         CompanySupervisor::create(['user_id' => $mixed->id, 'company_id' => $companyA->id, 'is_active' => true]);
         Sanctum::actingAs($mixed);
+        $this->getJson('/api/profile')->assertOk()->assertJsonPath('roles', ['company', 'company_supervisor']);
         $this->getJson('/api/companies/applicants')->assertForbidden();
         $this->getJson("/api/applications/{$applicationB->id}/offer")->assertForbidden();
 

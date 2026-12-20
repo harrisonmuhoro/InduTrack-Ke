@@ -7,6 +7,7 @@ const AUTH_SESSION_MARKER = 'indutrack.authenticated';
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [role, setRole] = useState(null);
+  const [roles, setRoles] = useState([]);
   const [contextStr, setContextStr] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -23,12 +24,14 @@ export function AuthProvider({ children }) {
       .then(res => {
         setUser(res.data.user || res.data); // depending on how profile returns
         setRole(res.data.role);
+        setRoles(res.data.roles || (res.data.role ? [res.data.role] : []));
         setContextStr(res.data.context || '');
       })
       .catch(() => {
         window.sessionStorage.removeItem(AUTH_SESSION_MARKER);
         setUser(null);
         setRole(null);
+        setRoles([]);
         setContextStr('');
       })
       .finally(() => {
@@ -44,6 +47,7 @@ export function AuthProvider({ children }) {
     window.sessionStorage.setItem(AUTH_SESSION_MARKER, '1');
     setUser(data.user);
     setRole(data.role);
+    setRoles(data.roles || (data.role ? [data.role] : []));
     setContextStr(data.context || '');
   };
 
@@ -56,11 +60,12 @@ export function AuthProvider({ children }) {
     setUser(null);
     window.sessionStorage.removeItem(AUTH_SESSION_MARKER);
     setRole(null);
+    setRoles([]);
     setContextStr('');
   };
 
   return (
-    <AuthContext.Provider value={{ user, role, context: contextStr, loading, login, logout, setRole, fetchUser }}>
+    <AuthContext.Provider value={{ user, role, roles, context: contextStr, loading, login, logout, setRole, fetchUser }}>
       {children}
     </AuthContext.Provider>
   );

@@ -30,6 +30,10 @@ class CompanyController extends Controller
             return $user->companySupervisor->company;
         }
 
+        if ($user->isSuperAdmin() && $user->company_id) {
+            return Company::find($user->company_id);
+        }
+
         return null;
     }
 
@@ -75,14 +79,10 @@ class CompanyController extends Controller
 
     public function applicants(Request $request, $slotId)
     {
-        if ($request->user()->isSuperAdmin()) {
-            $slot = AttachmentSlot::findOrFail($slotId);
-        } else {
-            $company = $this->getCompany($request);
-            abort_unless($company, 403);
-            $this->authorize('manage', $company);
-            $slot = $company->attachmentSlots()->findOrFail($slotId);
-        }
+        $company = $this->getCompany($request);
+        abort_unless($company, 403);
+        $this->authorize('manage', $company);
+        $slot = $company->attachmentSlots()->findOrFail($slotId);
 
         return response()->json(ApplicantResource::collection(
             $slot->applications()->with(['student.user', 'student.institution', 'slot'])->get()
@@ -91,13 +91,11 @@ class CompanyController extends Controller
 
     public function allApplicants(Request $request)
     {
-        $query = Application::with(['student.user', 'student.institution', 'slot']);
-        if (!$request->user()->isSuperAdmin()) {
-            $company = $this->getCompany($request);
-            abort_unless($company, 403);
-            $this->authorize('manage', $company);
-            $query->whereHas('slot', fn ($q) => $q->where('company_id', $company->id));
-        }
+        $company = $this->getCompany($request);
+        abort_unless($company, 403);
+        $this->authorize('manage', $company);
+        $query = Application::with(['student.user', 'student.institution', 'slot'])
+            ->whereHas('slot', fn ($q) => $q->where('company_id', $company->id));
 
         return response()->json(ApplicantResource::collection($query->get())->resolve($request));
     }

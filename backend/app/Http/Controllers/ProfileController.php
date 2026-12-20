@@ -59,6 +59,7 @@ class ProfileController extends Controller
         $profile = [
             'user' => $user,
             'role' => $canonicalRole,
+            'roles' => $user->roles()->pluck('name')->values(),
             'context' => $this->resolveUserContext($user, $canonicalRole),
         ];
 

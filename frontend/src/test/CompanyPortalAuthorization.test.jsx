@@ -49,12 +49,28 @@ describe('actual App.jsx company portal routing', () => {
     expect(screen.queryByText('Industry Supervisor Portal')).not.toBeInTheDocument();
   });
 
-  it('allows a company supervisor into the legacy portal and redirects manager routes', async () => {
+  it('allows a company supervisor into the legacy portal', async () => {
     api.get.mockResolvedValue({ data: { user: { id: 2, name: 'Supervisor' }, role: 'company_supervisor' } });
     renderApplication('/company');
     expect(await screen.findByText('Industry Supervisor Portal')).toBeInTheDocument();
+  });
+
+  it('redirects a supervisor away from manager routes', async () => {
+    api.get.mockResolvedValue({ data: { user: { id: 2, name: 'Supervisor' }, role: 'company_supervisor' } });
     renderApplication('/company-manager');
     await waitFor(() => expect(screen.getAllByText('Industry Supervisor Portal').length).toBeGreaterThan(0));
+  });
+
+  it('allows a valid mixed-role account into both corresponding portals', async () => {
+    api.get.mockResolvedValue({ data: { user: { id: 4, name: 'Mixed' }, role: 'company', roles: ['company', 'company_supervisor'] } });
+    renderApplication('/company');
+    expect(await screen.findByText('Industry Supervisor Portal')).toBeInTheDocument();
+  });
+
+  it('allows the same valid mixed-role account into the manager portal', async () => {
+    api.get.mockResolvedValue({ data: { user: { id: 4, name: 'Mixed' }, role: 'company', roles: ['company', 'company_supervisor'] } });
+    renderApplication('/company-manager');
+    expect(await screen.findByText('Company Manager Portal')).toBeInTheDocument();
   });
 
   it.each([
