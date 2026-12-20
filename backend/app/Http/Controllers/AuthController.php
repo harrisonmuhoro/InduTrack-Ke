@@ -42,6 +42,7 @@ class AuthController extends Controller
 
         return response()->json([
             'role' => User::canonicalRoleName($roleName),
+            'roles' => $user->roles()->pluck('name')->values(),
             'user' => $user,
             'context' => $this->getUserContextString($user, $roleName)
         ], 201);
@@ -111,6 +112,7 @@ class AuthController extends Controller
 
         return response()->json([
             'role' => $role ?? 'student',
+            'roles' => $user->roles()->pluck('name')->values(),
             'user' => $user,
             'context' => $this->getUserContextString($user, $role)
         ]);
@@ -248,6 +250,7 @@ class AuthController extends Controller
 
         return response()->json([
             'role' => $role ?? 'student',
+            'roles' => $user->roles()->pluck('name')->values(),
             'user' => $user,
             'context' => $this->getUserContextString($user, $role),
         ]);
@@ -277,6 +280,7 @@ class AuthController extends Controller
         return response()->json([
             ...$user->toArray(),
             'role' => $role,
+            'roles' => $user->roles()->pluck('name')->values(),
             'context' => $this->getUserContextString($user, $role)
         ]);
     }

@@ -22,11 +22,15 @@ class CompanyController extends Controller
     {
         $user = $request->user();
 
+        if ($user->isCompany() && $user->isCompanySupervisor() && !$user->hasConsistentCompanyScope()) {
+            return null;
+        }
+
         if ($user->isCompany() && $user->hasConsistentCompanyScope()) {
             return $user->company_id ? Company::find($user->company_id) : null;
         }
 
-        if ($user->isActiveCompanySupervisor()) {
+        if ($user->isActiveCompanySupervisor() && $user->hasConsistentCompanyScope()) {
             return $user->companySupervisor->company;
         }
 

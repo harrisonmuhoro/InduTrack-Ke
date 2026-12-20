@@ -136,4 +136,70 @@ class Cm1gAuthorizationTest extends TestCase
         $this->getJson('/api/companies/slots')->assertForbidden();
         $this->getJson('/api/company-manager/dashboard')->assertForbidden();
     }
+
+    public function test_inconsistent_mixed_role_is_denied_across_supervisor_operations(): void
+    {
+        $companyA = $this->company('Company A');
+        $companyB = $this->company('Company B');
+        $student = $this->student('Alice');
+        $mixed = $this->actor(['company', 'company_supervisor'], ['company_id' => $companyB->id]);
+        $assignment = CompanySupervisor::create(['user_id' => $mixed->id, 'company_id' => $companyA->id, 'is_active' => true]);
+        $placement = Placement::create([
+            'student_id' => $student->id, 'company_id' => $companyA->id,
+            'company_supervisor_id' => $assignment->id, 'status' => 'active',
+        ]);
+
+        Sanctum::actingAs($mixed);
+        $this->getJson('/api/companies/slots')->assertNotFound();
+        $this->getJson('/api/supervisors/students')->assertForbidden();
+        $this->getJson("/api/supervisors/placements/{$placement->id}/logbook")->assertForbidden();
+        $this->getJson("/api/supervisors/placements/{$placement->id}/weekly-logs")->assertForbidden();
+        $this->postJson('/api/supervisors/weekly-logs', [
+            'placement_id' => $placement->id, 'week_number' => 1,
+            'conduct_score' => 4, 'attendance_score' => 5,
+        ])->assertForbidden();
+        $this->postJson('/api/supervisors/flag', [
+            'placement_id' => $placement->id, 'severity' => 'warning',
+            'reason' => 'scope test',
+        ])->assertForbidden();
+        $this->postJson('/api/evaluations', [
+            'placement_id' => $placement->id, 'score_punctuality' => 4,
+            'score_attitude' => 4, 'score_technical' => 4,
+            'score_teamwork' => 4, 'score_communication' => 4,
+            'would_accept_again' => true,
+        ])->assertForbidden();
+        $this->assertDatabaseMissing('weekly_logs', ['placement_id' => $placement->id]);
+        $this->assertDatabaseMissing('student_flags', ['placement_id' => $placement->id]);
+        $this->assertDatabaseMissing('evaluations', ['placement_id' => $placement->id, 'evaluator_id' => $mixed->id]);
+    }
+
+    public function test_consistent_mixed_role_retains_manager_and_supervisor_permissions(): void
+    {
+        $company = $this->company('Company A');
+        $student = $this->student('Alice');
+        $mixed = $this->actor(['company', 'company_supervisor'], ['company_id' => $company->id]);
+        $assignment = CompanySupervisor::create(['user_id' => $mixed->id, 'company_id' => $company->id, 'is_active' => true]);
+        $placement = Placement::create([
+            'student_id' => $student->id, 'company_id' => $company->id,
+            'company_supervisor_id' => $assignment->id, 'status' => 'active',
+        ]);
+
+        Sanctum::actingAs($mixed);
+        $this->getJson('/api/companies/slots')->assertOk();
+        $this->getJson('/api/supervisors/students')->assertOk()->assertJsonFragment(['id' => $placement->id]);
+        $this->postJson('/api/supervisors/weekly-logs', [
+            'placement_id' => $placement->id, 'week_number' => 1,
+            'conduct_score' => 4, 'attendance_score' => 5,
+        ])->assertCreated();
+    }
+
+    public function test_password_login_returns_all_assigned_roles(): void
+    {
+        $company = $this->company('Company A');
+        $user = $this->actor(['company', 'company_supervisor'], ['company_id' => $company->id, 'password' => bcrypt('password123')]);
+        CompanySupervisor::create(['user_id' => $user->id, 'company_id' => $company->id, 'is_active' => true]);
+        Sanctum::actingAs($user);
+        $response = $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password123']);
+        $response->assertOk()->assertJsonPath('roles', ['company', 'company_supervisor']);
+    }
 }

@@ -41,7 +41,7 @@ class CompanyPolicy
         }
 
         // Assigned supervisor of this exact company (strict via active company_supervisors table)
-        if ($user->isActiveCompanySupervisor()) {
+        if ($user->isActiveCompanySupervisor() && $user->hasConsistentCompanyScope()) {
             $supervisorCompanyId = $user->companySupervisor?->company_id;
             if ($supervisorCompanyId === $company->id) {
                 return true;

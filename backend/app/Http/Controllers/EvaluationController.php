@@ -34,7 +34,8 @@ class EvaluationController extends Controller
         $placement = Placement::with(['student', 'companySupervisor'])->findOrFail($request->placement_id);
 
         // Derive evaluator type strictly from authenticated user's assigned role on this placement
-        if ($user->isCompanySupervisor() && $placement->company_supervisor_id === $user->companySupervisor?->id) {
+        if ($user->isActiveCompanySupervisor() && $user->hasConsistentCompanyScope()
+            && $placement->company_supervisor_id === $user->companySupervisor?->id) {
             $evaluatorType = 'company_supervisor';
         } elseif ($user->isAcademicSupervisor() && $placement->academic_supervisor_id === $user->id) {
             $evaluatorType = 'academic_supervisor';

@@ -24,7 +24,8 @@ class PlacementPolicy
         }
 
         // Assigned company supervisor (must be active)
-        if ($user->isActiveCompanySupervisor() && $placement->company_supervisor_id === $user->companySupervisor?->id) {
+        if ($user->isActiveCompanySupervisor() && $user->hasConsistentCompanyScope()
+            && $placement->company_supervisor_id === $user->companySupervisor?->id) {
             return true;
         }
 

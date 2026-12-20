@@ -27,7 +27,7 @@ class SupervisorController extends Controller
 
         // Company supervisor
         if ($user->isCompanySupervisor()) {
-            if (!$user->isActiveCompanySupervisor()) {
+            if (!$user->isActiveCompanySupervisor() || !$user->hasConsistentCompanyScope()) {
                 return response()->json(['message' => 'Supervisor account is inactive.'], 403);
             }
             $companySupervisor = CompanySupervisor::where('user_id', $user->id)->first();
@@ -84,6 +84,9 @@ class SupervisorController extends Controller
         ]);
 
         $user = $request->user();
+        if ($user->isCompanySupervisor() && (!$user->isActiveCompanySupervisor() || !$user->hasConsistentCompanyScope())) {
+            return response()->json(['message' => 'Forbidden. Supervisor company scope is invalid.'], 403);
+        }
         $placement = Placement::findOrFail($request->placement_id);
 
         // Explicit active placement validation
@@ -192,7 +195,8 @@ class SupervisorController extends Controller
         $user = $request->user();
 
         $isAcademic = ($placement->academic_supervisor_id === $user->id);
-        $isCompany = ($user->companySupervisor && $placement->company_supervisor_id === $user->companySupervisor->id);
+        $isCompany = ($user->isActiveCompanySupervisor() && $user->hasConsistentCompanyScope()
+            && $user->companySupervisor && $placement->company_supervisor_id === $user->companySupervisor->id);
         $isInstAdmin = ($user->isInstitutionAdmin() && $placement->student?->institution_id === $user->institution_id);
 
         if (!$user->isSuperAdmin() && !$isAcademic && !$isCompany && !$isInstAdmin) {
