@@ -110,9 +110,12 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
 
     // ── Company Role Routes ───────────────────────────────────────────────────
     // Slot creation is restricted to company managers and super_admin only.
-    // company_supervisors may view slots and applicants, but cannot create slots.
+    // Supervisors may view slots. Applicant records require management access.
     Route::middleware('role:company,company_supervisor,super_admin')->group(function () {
         Route::get('/companies/slots',                     [CompanyController::class, 'slots']);
+    });
+
+    Route::middleware('role:company,super_admin')->group(function () {
         Route::get('/companies/applicants',                [CompanyController::class, 'allApplicants']);
         Route::get('/companies/slots/{slotId}/applicants', [CompanyController::class, 'applicants']);
     });

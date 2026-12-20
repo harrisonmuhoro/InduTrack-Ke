@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import StudentLayout from './pages/student/StudentLayout';
 import StudentOverview from './pages/student/StudentOverview';
 import StudentApplications from './pages/student/StudentApplications';
@@ -59,9 +59,9 @@ function App() {
         <Route path="evaluation" element={<CompanyEvaluation />} />
         <Route path="results" element={<StudentEvaluationResults />} />
       </Route>
-      <Route path="/company" element={<CompanyLayout />}>
+      <Route path="/company" element={<RoleRouteGuard allowedRoles={['company_supervisor']}><CompanyLayout /></RoleRouteGuard>}>
         <Route index element={<CompanyOverview />} />
-        <Route path="applicants" element={<CompanyApplicants />} />
+        <Route path="applicants" element={<Navigate to="/company" replace />} />
         <Route path="evaluate" element={<CompanyEvaluationForm />} />
       </Route>
       <Route

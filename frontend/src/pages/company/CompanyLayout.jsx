@@ -15,7 +15,6 @@ function initials(name = '') {
 
 const COMPANY_APP_LINKS = [
     { to: '/company', icon: 'dashboard', label: 'Dashboard' },
-    { to: '/company/applicants', icon: 'group', label: 'Applicants' },
     { to: '/company/evaluate', icon: 'grade', label: 'Evaluations' },
     { to: '/messages', icon: 'mail', label: 'Messages' },
     { to: '/profile', icon: 'person', label: 'Profile' },
@@ -58,20 +57,6 @@ export default function CompanyLayout() {
                     >
                         <span className="material-symbols-outlined">dashboard</span>
                         <span className="font-label-caps text-label-caps">Dashboard</span>
-                    </NavLink>
-                    
-                    <NavLink
-                        to="/company/applicants"
-                        className={({ isActive }) =>
-                            `flex items-center gap-3 px-4 py-3 rounded-lg sidebar-item-transition ${
-                                isActive 
-                                ? 'bg-primary-container text-on-primary border-l-4 border-[#F59E0B] translate-x-1 shadow-sm'
-                                : 'text-surface-variant/80 hover:text-surface hover:bg-primary-hover/20'
-                            }`
-                        }
-                    >
-                        <span className="material-symbols-outlined">handshake</span>
-                        <span className="font-label-caps text-label-caps">Applicants</span>
                     </NavLink>
 
                     <NavLink

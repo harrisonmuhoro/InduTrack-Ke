@@ -22,8 +22,8 @@ class ApplicationPolicy
         }
 
         // Company hosting the slot
-        if (($user->isCompany() || $user->isActiveCompanySupervisor()) && $application->slot) {
-            return $application->slot->company_id === $user->getCompanyId();
+        if ($user->isCompany() && $application->slot) {
+            return $user->company_id !== null && $application->slot->company_id === $user->company_id;
         }
 
         // Institution Admin of the student
@@ -46,7 +46,7 @@ class ApplicationPolicy
 
         // Only company manager (company_supervisor cannot change application decisions)
         if ($user->isCompany() && $application->slot) {
-            return $application->slot->company_id === $user->getCompanyId();
+            return $user->company_id !== null && $application->slot->company_id === $user->company_id;
         }
 
         // Institution Admin of the student
@@ -70,8 +70,8 @@ class ApplicationPolicy
             return true;
         }
 
-        if (($user->isCompany() || $user->isActiveCompanySupervisor()) && $application->slot) {
-            return $application->slot->company_id === $user->getCompanyId();
+        if ($user->isCompany() && $application->slot) {
+            return $user->company_id !== null && $application->slot->company_id === $user->company_id;
         }
 
         if ($user->isInstitutionAdmin() && $application->student) {
