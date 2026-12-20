@@ -43,6 +43,7 @@ class Cm1gAuthorizationTest extends TestCase
             $this->putJson('/api/applications/1/status', ['status' => $status])->assertForbidden();
         }
         $assignment->update(['is_active' => false]);
+        Sanctum::actingAs($supervisor->fresh());
         $this->getJson('/api/companies/slots')->assertForbidden();
         Sanctum::actingAs($this->actor('super_admin'));
         $this->getJson('/api/companies/applicants')->assertOk();

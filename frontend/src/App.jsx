@@ -9,7 +9,6 @@ import CompanyEvaluation from './pages/student/CompanyEvaluation';
 import StudentEvaluationResults from './pages/student/StudentEvaluationResults';
 import CompanyLayout from './pages/company/CompanyLayout';
 import CompanyOverview from './pages/company/CompanyOverview';
-import CompanyApplicants from './pages/company/CompanyApplicants';
 import CompanyEvaluationForm from './pages/company/CompanyEvaluationForm';
 import CompanyManagerLayout from './pages/company-manager/CompanyManagerLayout';
 import CompanyManagerDashboard from './pages/company-manager/CompanyManagerDashboard';
