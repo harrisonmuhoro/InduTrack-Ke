@@ -49,7 +49,7 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/supervisor/accept-invitation" element={<SupervisorInvitationAcceptance />} />
-      <Route path="/student" element={<StudentLayout />}>
+      <Route path="/student" element={<RoleRouteGuard allowedRoles={['student', 'super_admin']}><StudentLayout /></RoleRouteGuard>}>
         <Route index element={<StudentOverview />} />
         <Route path="logbook" element={<StudentLogbook />} />
         <Route path="applications" element={<StudentApplications />} />
@@ -91,7 +91,7 @@ function App() {
         <Route index element={<SupervisorOverview />} />
         <Route path="visits" element={<SupervisorFieldVisits />} />
       </Route>
-      <Route path="/institution" element={<InstitutionLayout />}>
+      <Route path="/institution" element={<RoleRouteGuard allowedRoles={['institution_admin', 'super_admin']}><InstitutionLayout /></RoleRouteGuard>}>
         <Route index element={<InstitutionOverview />} />
         <Route path="students" element={<InstitutionStudents />} />
         <Route path="partners" element={<InstitutionPartners />} />
@@ -99,7 +99,7 @@ function App() {
         <Route path="placements" element={<InstitutionPlacements />} />
         <Route path="reports" element={<InstitutionReports />} />
       </Route>
-      <Route path="/superadmin" element={<SuperAdminLayout />}>
+      <Route path="/superadmin" element={<RoleRouteGuard allowedRoles={['super_admin']}><SuperAdminLayout /></RoleRouteGuard>}>
         <Route index element={<OverviewPage />} />
         <Route path="institutions" element={<InstitutionsPage />} />
         <Route path="users" element={<UsersPage />} />
