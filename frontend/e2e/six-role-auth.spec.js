@@ -38,3 +38,15 @@ test('a student session cannot remain in the company-manager portal', async ({ p
   await expect(page).toHaveURL(/\/(student|login)\/?$/);
   await expect(page).not.toHaveURL(/\/company-manager\/?$/);
 });
+
+test('role portal uses the available mobile viewport instead of a desktop sidebar offset', async ({ page }) => {
+  const account = accounts.find(({ role }) => role === 'student');
+  await fillCredentials(page, account.email);
+  await expect(page).toHaveURL(new RegExp(`${account.route}/?$`));
+
+  const viewportWidth = page.viewportSize().width;
+  const main = await page.locator('main').boundingBox();
+  expect(main).not.toBeNull();
+  expect(main.x).toBeLessThanOrEqual(2);
+  expect(main.width).toBeGreaterThanOrEqual(viewportWidth - 4);
+});
