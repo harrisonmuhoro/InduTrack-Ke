@@ -12,7 +12,6 @@ const accounts = [
 const fillCredentials = async (page, email) => {
   await page.goto('/login');
   await page.locator('#email').fill(email);
-  // The adjacent Show/Hide password button also has an accessible Password label.
   await page.locator('#password').fill('password123');
   await page.getByRole('button', { name: 'Sign In' }).click();
 };
@@ -20,11 +19,10 @@ const fillCredentials = async (page, email) => {
 for (const account of accounts) {
   test(`${account.role} can sign in and retain its authenticated portal session`, async ({ page }) => {
     await fillCredentials(page, account.email);
-
     await expect(page).toHaveURL(new RegExp(`${account.route}/?$`));
     await expect(page.getByText('Verifying session...')).toHaveCount(0);
 
-    // A reload must restore the user from the real Sanctum session, not only React state.
+    // Reload proves the authenticated state is restored from the Sanctum session.
     await page.reload();
     await expect(page).toHaveURL(new RegExp(`${account.route}/?$`));
     await expect(page.getByText('Verifying session...')).toHaveCount(0);
@@ -33,8 +31,8 @@ for (const account of accounts) {
 
 test('a student session cannot remain in the company-manager portal', async ({ page }) => {
   await fillCredentials(page, 'john.doe@student.uonbi.ac.ke');
-  await expect(page).toHaveURL(/\\/student\\/?$/);
+  await expect(page).toHaveURL(new RegExp('/student/?$'));
 
   await page.goto('/company-manager');
-  await expect(page).toHaveURL(/\\/student\\/?$/);
+  await expect(page).toHaveURL(new RegExp('/student/?$'));
 });
