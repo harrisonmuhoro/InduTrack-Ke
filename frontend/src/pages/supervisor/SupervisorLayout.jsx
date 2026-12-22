@@ -31,7 +31,7 @@ export default function SupervisorLayout() {
     };
 
     return (
-        <div className="font-body-md text-body-md overflow-x-hidden min-h-screen bg-[var(--color-bg)]">
+        <div className="role-portal-shell font-body-md text-body-md overflow-x-hidden min-h-screen bg-[var(--color-bg)]">
             <aside className="fixed left-0 top-0 h-screen w-sidebar-width bg-[#064D37] flex flex-col py-6 shadow-sm z-50 overflow-y-auto">
                 <div className="px-6 mb-8">
                     <h1 className="text-white font-headline-md text-headline-md font-bold tracking-tight">InduTrack KE</h1>
