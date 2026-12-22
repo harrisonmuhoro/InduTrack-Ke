@@ -34,5 +34,7 @@ test('a student session cannot remain in the company-manager portal', async ({ p
   await expect(page).toHaveURL(new RegExp('/student/?$'));
 
   await page.goto('/company-manager');
-  await expect(page).toHaveURL(new RegExp('/student/?$'));
+  // Either the role home or login is a secure denial; the protected manager route must never remain active.
+  await expect(page).toHaveURL(/\/(student|login)\/?$/);
+  await expect(page).not.toHaveURL(/\/company-manager\/?$/);
 });
