@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../axios';
+import api, { apiOrigin } from '../axios';
 import { useAuth } from '../context/AuthContext';
 
 const bgPatternStyle = {
@@ -32,7 +32,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     try {
-      await api.get('/sanctum/csrf-cookie', { baseURL: 'http://localhost:8000' }); // Initialize CSRF cookie
+      await api.get('/sanctum/csrf-cookie', { baseURL: apiOrigin }); // Initialize CSRF cookie
       const res = await api.post('/auth/login', { email, password });
 
       if (res.data['2fa_required']) {
