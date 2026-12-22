@@ -35,11 +35,11 @@ class SupervisorInvitationNotificationTest extends TestCase
         );
         $this->assertSame('Accept Invitation & Set Password', $mail->actionText);
         $this->assertSame('Hello Amina Supervisor,', $mail->greeting);
+        $emailCopy = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
         $this->assertStringContainsString(
             $invitation->expires_at->toDayDateTimeString(),
-            implode(' ', $mail->introLines)
+            $emailCopy
         );
-        $emailCopy = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
         $this->assertStringNotContainsString($plainToken, $emailCopy);
     }
 }
