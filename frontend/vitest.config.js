@@ -7,5 +7,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.js'],
+    // Playwright browser specs run only in the dedicated Playwright workflow.
+    include: ['src/test/**/*.{test,spec}.{js,jsx}'],
   },
 });
