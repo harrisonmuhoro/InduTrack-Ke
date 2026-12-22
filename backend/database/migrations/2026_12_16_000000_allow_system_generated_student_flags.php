@@ -18,6 +18,10 @@ return new class extends Migration
                 ->nullOnDelete();
             $table->string('stakeholders_notified_severity')->nullable()->after('resolved_at');
         });
+
+        Schema::table('placements', function (Blueprint $table) {
+            $table->timestamp('last_logbook_reminder_queued_at')->nullable();
+        });
     }
 
     public function down(): void
@@ -36,6 +40,10 @@ return new class extends Migration
                 ->on('users')
                 ->cascadeOnDelete();
             $table->dropColumn('stakeholders_notified_severity');
+        });
+
+        Schema::table('placements', function (Blueprint $table) {
+            $table->dropColumn('last_logbook_reminder_queued_at');
         });
     }
 };

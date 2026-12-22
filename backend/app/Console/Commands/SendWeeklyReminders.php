@@ -22,6 +22,10 @@ class SendWeeklyReminders extends Command
             ->where('status', 'active')
             ->whereHas('student.user', fn ($query) => $query->whereNotNull('email'))
             ->whereDoesntHave('logbookEntries', fn ($query) => $query->where('created_at', '>=', $cutoff))
+            ->where(function ($query) use ($cutoff) {
+                $query->whereNull('last_logbook_reminder_queued_at')
+                    ->orWhere('last_logbook_reminder_queued_at', '<=', $cutoff);
+            })
             ->with(['student.user'])
             ->chunkById(100, function ($placements) use (&$queued, &$skipped) {
                 foreach ($placements as $placement) {
@@ -33,6 +37,9 @@ class SendWeeklyReminders extends Command
                     }
 
                     $user->notify(new LogbookReminder());
+                    $placement->forceFill([
+                        'last_logbook_reminder_queued_at' => now(),
+                    ])->save();
                     $queued++;
                 }
             });

@@ -32,6 +32,20 @@ class LogbookAutomationTest extends TestCase
         Notification::assertSentTo($placement->student->user, LogbookReminder::class);
     }
 
+    public function test_weekly_reminder_is_idempotent_within_seven_day_window(): void
+    {
+        Notification::fake();
+
+        $placement = Placement::query()->where('status', 'active')->firstOrFail();
+        $placement->logbookEntries()->delete();
+
+        $this->artisan('logbooks:remind')->assertSuccessful();
+        $this->artisan('logbooks:remind')->assertSuccessful();
+
+        Notification::assertSentToTimes($placement->student->user, LogbookReminder::class, 1);
+        $this->assertNotNull($placement->fresh()->last_logbook_reminder_queued_at);
+    }
+
     public function test_weekly_reminder_skips_student_with_recent_logbook_entry(): void
     {
         Notification::fake();
