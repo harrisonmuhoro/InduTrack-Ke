@@ -27,7 +27,7 @@ export default function InstitutionLayout() {
     };
 
     return (
-        <div className="font-body-md text-body-md overflow-x-hidden min-h-screen bg-[var(--color-bg)]">
+        <div className="role-portal-shell font-body-md text-body-md overflow-x-hidden min-h-screen bg-[var(--color-bg)]">
             <aside className="fixed left-0 top-0 h-screen w-sidebar-width bg-[#064D37] shadow-sm z-50 flex flex-col py-gutter">
                 <div className="px-6 mb-8">
                     <h1 className="text-headline-md font-headline-md font-bold text-surface">InduTrack KE</h1>

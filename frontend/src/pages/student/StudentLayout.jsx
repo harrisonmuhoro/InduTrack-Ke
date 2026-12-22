@@ -43,7 +43,7 @@ export default function StudentLayout() {
     };
 
     return (
-        <div className="font-body-md text-body-md overflow-x-hidden min-h-screen bg-[var(--color-bg)]">
+        <div className="role-portal-shell font-body-md text-body-md overflow-x-hidden min-h-screen bg-[var(--color-bg)]">
             {/* Sidebar */}
             <aside className="fixed left-0 top-0 h-screen w-sidebar-width bg-[#064D37] flex flex-col py-gutter shadow-sm z-50 overflow-y-auto">
                 <div className="px-6 mb-10">
