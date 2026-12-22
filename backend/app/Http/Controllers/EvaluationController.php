@@ -33,6 +33,13 @@ class EvaluationController extends Controller
         $user = $request->user();
         $placement = Placement::with(['student', 'companySupervisor'])->findOrFail($request->placement_id);
 
+        // A mixed manager/supervisor account with conflicting company relationships
+        // must not fall through to another assigned role (for example academic
+        // supervisor) and submit this company workflow as a different evaluator.
+        if ($user->isCompany() && $user->isCompanySupervisor() && !$user->hasConsistentCompanyScope()) {
+            return response()->json(['message' => 'Forbidden. Company and supervisor assignments are inconsistent.'], 403);
+        }
+
         // Derive evaluator type strictly from authenticated user's assigned role on this placement
         if ($user->isActiveCompanySupervisor() && $user->hasConsistentCompanyScope()
             && $placement->company_supervisor_id === $user->companySupervisor?->id) {
