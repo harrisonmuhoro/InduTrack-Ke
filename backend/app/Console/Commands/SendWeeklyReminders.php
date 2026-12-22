@@ -3,40 +3,48 @@
 namespace App\Console\Commands;
 
 use App\Models\Placement;
+use App\Notifications\LogbookReminder;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Log;
 
 #[Signature('logbooks:remind')]
-#[Description('Send weekly logbook reminders to students with missing entries')]
+#[Description('Queue weekly email and in-app logbook reminders for active students with no recent entry')]
 class SendWeeklyReminders extends Command
 {
-    public function handle()
+    public function handle(): int
     {
-        $this->info('Starting weekly logbook reminders...');
+        $cutoff = now()->subDays(7);
+        $queued = 0;
+        $skipped = 0;
 
-        $activePlacements = Placement::where('status', 'active')->with('student.user')->get();
-        $count = 0;
+        Placement::query()
+            ->where('status', 'active')
+            ->whereHas('student.user', fn ($query) => $query->whereNotNull('email'))
+            ->whereDoesntHave('logbookEntries', fn ($query) => $query->where('created_at', '>=', $cutoff))
+            ->with(['student.user'])
+            ->chunkById(100, function ($placements) use (&$queued, &$skipped) {
+                foreach ($placements as $placement) {
+                    $user = $placement->student?->user;
 
-        foreach ($activePlacements as $placement) {
-            // Find if there's an entry for the last 7 days
-            $hasRecentEntry = $placement->logbookEntries()
-                ->where('created_at', '>=', now()->subDays(7))
-                ->exists();
+                    if (!$user || blank($user->email)) {
+                        $skipped++;
+                        continue;
+                    }
 
-            if (!$hasRecentEntry) {
-                $user = $placement->student->user;
-                
-                // Mock SMS/Email Sending
-                $message = "Hi {$user->name}, reminder to submit your logbook entry for this week on InduTrack KE.";
-                
-                Log::info("SMS SENT to {$user->email}: {$message}");
-                
-                $count++;
-            }
+                    $user->notify(new LogbookReminder());
+                    $queued++;
+                }
+            });
+
+        $this->info("Queued {$queued} logbook reminder notification(s).");
+
+        if ($skipped > 0) {
+            $this->warn("Skipped {$skipped} placement(s) without a deliverable student email account.");
         }
 
-        $this->info("Reminders sent to {$count} students.");
+        $this->comment('Email delivery depends on the configured mail transport and a running queue worker.');
+
+        return self::SUCCESS;
     }
 }

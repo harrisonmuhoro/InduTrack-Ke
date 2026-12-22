@@ -3,17 +3,16 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Artisan;
 
 class EscalateIssues extends Command
 {
     protected $signature = 'app:escalate-issues';
-    protected $description = 'Escalate unreviewed logbooks to institution admins.';
+    protected $description = 'Deprecated alias for logbooks:escalate';
 
-    public function handle()
+    public function handle(): int
     {
-        // Dummy implementation for Phase 5
-        Log::info("Running EscalateIssues command. Escalations sent to Institution Admin emails.");
-        $this->info("Issues escalated successfully.");
+        $this->warn('app:escalate-issues is deprecated; delegating to logbooks:escalate.');
+        return Artisan::call('logbooks:escalate', [], $this->output);
     }
 }

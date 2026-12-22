@@ -3,20 +3,16 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Artisan;
 
 class SendReminders extends Command
 {
     protected $signature = 'app:send-reminders';
-    protected $description = 'Send automated email reminders to students to fill logbooks.';
+    protected $description = 'Deprecated alias for logbooks:remind';
 
-    public function handle()
+    public function handle(): int
     {
-        // Dummy implementation for Phase 5
-        // Ideally, we'd query active placements without a logbook entry this week
-        // $studentsToRemind = ...
-        
-        Log::info("Running SendReminders command. (Email notifications dispatched via Laravel Mail / SMTP settings in .env)");
-        $this->info("Reminders dispatched successfully.");
+        $this->warn('app:send-reminders is deprecated; delegating to logbooks:remind.');
+        return Artisan::call('logbooks:remind', [], $this->output);
     }
 }
