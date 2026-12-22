@@ -39,7 +39,8 @@ test('a student session cannot remain in the company-manager portal', async ({ p
   await expect(page).not.toHaveURL(/\/company-manager\/?$/);
 });
 
-test('role portal uses the available mobile viewport instead of a desktop sidebar offset', async ({ page }) => {
+test('role portal uses the available mobile viewport instead of a desktop sidebar offset', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-chromium', 'Mobile viewport geometry is asserted only in the mobile project.');
   const account = accounts.find(({ role }) => role === 'student');
   await fillCredentials(page, account.email);
   await expect(page).toHaveURL(new RegExp(`${account.route}/?$`));
