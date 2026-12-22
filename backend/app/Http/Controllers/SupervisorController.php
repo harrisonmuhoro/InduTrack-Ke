@@ -27,8 +27,11 @@ class SupervisorController extends Controller
 
         // Company supervisor
         if ($user->isCompanySupervisor()) {
-            if (!$user->isActiveCompanySupervisor() || !$user->hasConsistentCompanyScope()) {
+            if (!$user->isActiveCompanySupervisor()) {
                 return response()->json(['message' => 'Supervisor account is inactive.'], 403);
+            }
+            if (!$user->hasConsistentCompanyScope()) {
+                return response()->json(['message' => 'Supervisor company scope is inconsistent.'], 403);
             }
             $companySupervisor = CompanySupervisor::where('user_id', $user->id)->first();
             if ($companySupervisor) {
