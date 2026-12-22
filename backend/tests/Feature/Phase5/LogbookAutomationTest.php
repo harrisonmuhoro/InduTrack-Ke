@@ -6,6 +6,7 @@ use App\Models\Placement;
 use App\Models\User;
 use App\Notifications\LogbookReminder;
 use App\Notifications\StudentFlagged;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -55,7 +56,7 @@ class LogbookAutomationTest extends TestCase
         $placement = Placement::query()->where('status', 'active')->firstOrFail();
         $placement->logbookEntries()->delete();
 
-        \Illuminate\Support\Facades\DB::table('placements')
+        DB::table('placements')
             ->where('id', $placement->id)
             ->update(['created_at' => now()->subDays(15)]);
 
@@ -87,7 +88,7 @@ class LogbookAutomationTest extends TestCase
         $placement = Placement::query()->where('status', 'active')->firstOrFail();
         $placement->logbookEntries()->delete();
 
-        \Illuminate\Support\Facades\DB::table('placements')
+        DB::table('placements')
             ->where('id', $placement->id)
             ->update(['created_at' => now()->subDays(15)]);
 
@@ -116,7 +117,7 @@ class LogbookAutomationTest extends TestCase
         $placement = Placement::query()->where('status', 'active')->firstOrFail();
         $placement->logbookEntries()->delete();
 
-        \Illuminate\Support\Facades\DB::table('placements')
+        DB::table('placements')
             ->where('id', $placement->id)
             ->update(['created_at' => now()->subDays(15)]);
 

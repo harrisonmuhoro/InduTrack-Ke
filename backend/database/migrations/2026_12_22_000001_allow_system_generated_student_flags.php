@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -15,12 +16,13 @@ return new class extends Migration
                 ->references('id')
                 ->on('users')
                 ->nullOnDelete();
+            $table->string('stakeholders_notified_severity')->nullable()->after('resolved_at');
         });
     }
 
     public function down(): void
     {
-        if (\Illuminate\Support\Facades\DB::table('student_flags')->whereNull('flagged_by')->exists()) {
+        if (DB::table('student_flags')->whereNull('flagged_by')->exists()) {
             throw new RuntimeException(
                 'Cannot roll back system-generated student flags while rows have no human actor. Resolve or delete those flags first.'
             );
@@ -33,6 +35,7 @@ return new class extends Migration
                 ->references('id')
                 ->on('users')
                 ->cascadeOnDelete();
+            $table->dropColumn('stakeholders_notified_severity');
         });
     }
 };
