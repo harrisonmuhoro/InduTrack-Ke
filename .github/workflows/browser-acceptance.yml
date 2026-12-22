@@ -1,0 +1,117 @@
+name: Browser acceptance (Playwright)
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  six-role-browser-acceptance:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: indutrack_browser
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+          extensions: curl, fileinfo, gd, mbstring, openssl, pdo_mysql, xml
+          coverage: none
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare and seed MySQL database
+        working-directory: backend
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: indutrack_browser
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          SESSION_DRIVER: database
+          FRONTEND_URL: http://127.0.0.1:5173
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan migrate:fresh --seed --force
+
+      - name: Start Laravel API
+        working-directory: backend
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: indutrack_browser
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          SESSION_DRIVER: database
+          FRONTEND_URL: http://127.0.0.1:5173
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 > /tmp/indutrack-api.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8000/ > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/indutrack-api.log
+          exit 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies and Playwright
+        working-directory: frontend
+        run: |
+          npm ci
+          npm install --no-save @playwright/test
+          npx playwright install --with-deps chromium
+
+      - name: Start frontend
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: http://127.0.0.1:8000/api
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/indutrack-frontend.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:5173/login > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/indutrack-frontend.log
+          exit 1
+
+      - name: Run six-role browser acceptance
+        working-directory: frontend
+        env:
+          CI: true
+          VITE_API_BASE_URL: http://127.0.0.1:8000/api
+        run: npx playwright test
+
+      - name: Upload browser diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-diagnostics
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+          if-no-files-found: ignore
