@@ -197,6 +197,12 @@ class SupervisorController extends Controller
         $placement = Placement::with('student')->findOrFail($request->placement_id);
         $user = $request->user();
 
+        // Do not allow a conflicting company identity to fall through to an
+        // academic-supervisor assignment on the same placement.
+        if ($user->isCompany() && $user->isCompanySupervisor() && !$user->hasConsistentCompanyScope()) {
+            return response()->json(['message' => 'Forbidden. Supervisor company scope is inconsistent.'], 403);
+        }
+
         $isAcademic = ($placement->academic_supervisor_id === $user->id);
         $isCompany = ($user->isActiveCompanySupervisor() && $user->hasConsistentCompanyScope()
             && $user->companySupervisor && $placement->company_supervisor_id === $user->companySupervisor->id);
