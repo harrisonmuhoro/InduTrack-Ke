@@ -7,7 +7,7 @@ This change hardens the scheduled logbook reminder and escalation commands. It d
 ## Implemented
 
 - The scheduled `logbooks:remind` command now uses the existing queued `LogbookReminder` notification instead of writing a fake “SMS SENT” log line.
-- Reminder candidates are active placements without a logbook entry created in the preceding seven days.
+- Reminder candidates are active placements without a logbook entry created in the preceding seven days. A per-placement queue timestamp prevents duplicate reminder queuing within the same seven-day window.
 - Placements are processed in chunks and missing student email relationships are skipped explicitly.
 - System-generated student flags use a nullable `flagged_by` foreign key. A null actor means the system created the flag; human-created flags continue to retain their user attribution.
 - The 14-day escalation creates a warning flag. The 21-day escalation upgrades that same unresolved flag to critical rather than creating a duplicate.
@@ -27,6 +27,7 @@ The feature test suite added for this phase covers:
 - skipping a student with a recent entry;
 - system-attributed two-week escalation and stakeholder notification;
 - upgrading a two-week warning at three weeks without creating a second open logbook flag;
+- repeated reminder execution within seven days without duplicate notification queuing;
 - repeated escalation execution at the same threshold without duplicate open flags.
 
 CI results should be attached to the pull request after the branch is pushed. No local test execution is claimed by this audit document.
