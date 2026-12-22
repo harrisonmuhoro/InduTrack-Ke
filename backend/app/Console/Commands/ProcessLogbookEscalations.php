@@ -86,6 +86,9 @@ class ProcessLogbookEscalations extends Command
                         ])->save();
 
                         $upgraded++;
+                    } elseif (!$isCritical && $flag->severity === 'high') {
+                        // Normalize legacy automated flags that used an unsupported severity.
+                        $flag->forceFill(['severity' => 'warning'])->save();
                     }
 
                     // Track the severity for which notifications were queued. If recipient
