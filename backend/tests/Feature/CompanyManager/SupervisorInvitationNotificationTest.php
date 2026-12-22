@@ -34,7 +34,7 @@ class SupervisorInvitationNotificationTest extends TestCase
             $mail->actionUrl
         );
         $this->assertSame('Accept Invitation & Set Password', $mail->actionText);
-        $this->assertStringContainsString('Amina Supervisor', implode(' ', $mail->introLines));
+        $this->assertSame('Hello Amina Supervisor,', $mail->greeting);
         $this->assertStringContainsString(
             $invitation->expires_at->toDayDateTimeString(),
             implode(' ', $mail->introLines)
