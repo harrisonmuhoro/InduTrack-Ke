@@ -142,11 +142,11 @@ class Cm1gAuthorizationTest extends TestCase
         $companyA = $this->company('Company A');
         $companyB = $this->company('Company B');
         $student = $this->student('Alice');
-        $mixed = $this->actor(['company', 'company_supervisor'], ['company_id' => $companyB->id]);
+        $mixed = $this->actor(['company', 'company_supervisor', 'academic_supervisor'], ['company_id' => $companyB->id]);
         $assignment = CompanySupervisor::create(['user_id' => $mixed->id, 'company_id' => $companyA->id, 'is_active' => true]);
         $placement = Placement::create([
             'student_id' => $student->id, 'company_id' => $companyA->id,
-            'company_supervisor_id' => $assignment->id, 'status' => 'active',
+            'company_supervisor_id' => $assignment->id, 'academic_supervisor_id' => $mixed->id, 'status' => 'active',
         ]);
 
         Sanctum::actingAs($mixed);
