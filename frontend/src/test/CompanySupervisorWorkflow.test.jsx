@@ -20,11 +20,17 @@ describe('legacy supervisor workflow states', () => {
     expect(await screen.findByRole('button', { name: /Submit Weekly Log/i })).toBeInTheDocument();
   });
 
-  it('shows an account-reconciliation error for forbidden placement access', async () => {
+  it('shows a neutral access-denied message when a placement request returns an unspecified 403', async () => {
     api.get.mockRejectedValue({ response: { status: 403 } });
     render(<MemoryRouter><CompanyOverview /></MemoryRouter>);
-    expect(await screen.findByRole('alert')).toHaveTextContent(/conflicting company assignments/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/do not currently have permission/i);
     expect(screen.queryByText('No students assigned yet.')).not.toBeInTheDocument();
+  });
+
+  it('identifies company-scope conflicts only when the API explicitly reports them', async () => {
+    api.get.mockRejectedValue({ response: { status: 403, data: { message: 'Supervisor company scope is inconsistent.' } } });
+    render(<MemoryRouter><CompanyOverview /></MemoryRouter>);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/manager and supervisor assignments do not match/i);
   });
 
   it('does not convert a retired applicant endpoint 403 into an empty inbox', async () => {
