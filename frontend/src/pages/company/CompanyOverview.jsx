@@ -99,7 +99,12 @@ export default function CompanyDashboard() {
         } catch (err) {
             console.error(err);
             if (err.response?.status === 403) {
-                setLoadError('Your account has conflicting company assignments. Please contact an administrator to reconcile your manager and supervisor access.');
+                const message = err.response?.data?.message || '';
+                if (message.includes('company scope is inconsistent')) {
+                    setLoadError('Your manager and supervisor assignments do not match. Please contact an administrator to reconcile your company access.');
+                } else {
+                    setLoadError('You do not currently have permission to view these placements. Please contact an administrator if you believe this is incorrect.');
+                }
             } else {
                 setLoadError('We could not load your assigned placements. Please try again.');
             }
