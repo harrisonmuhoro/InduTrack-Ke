@@ -11,6 +11,10 @@ class Placement extends Model
         'company_supervisor_id', 'academic_supervisor_id', 'status',
     ];
 
+    protected $casts = [
+        'last_logbook_reminder_queued_at' => 'datetime',
+    ];
+
     public function student()
     {
         return $this->belongsTo(Student::class);

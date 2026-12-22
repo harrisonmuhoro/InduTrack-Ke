@@ -7,7 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 class StudentFlag extends Model
 {
     protected $fillable = [
-        'placement_id', 'flagged_by', 'severity', 'reason', 'details', 'resolved', 'resolved_at',
+        'placement_id',
+        'flagged_by',
+        'severity',
+        'reason',
+        'details',
+        'resolved',
+        'resolved_at',
+        'stakeholders_notified_severity',
     ];
 
     protected $casts = [
