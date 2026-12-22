@@ -39,6 +39,7 @@ class SupervisorInvitationNotificationTest extends TestCase
             $invitation->expires_at->toDayDateTimeString(),
             implode(' ', $mail->introLines)
         );
-        $this->assertStringNotContainsString($plainToken, $invitation->token_hash ?? '');
+        $emailCopy = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
+        $this->assertStringNotContainsString($plainToken, $emailCopy);
     }
 }
