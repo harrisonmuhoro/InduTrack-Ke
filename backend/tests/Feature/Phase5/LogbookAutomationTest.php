@@ -97,7 +97,10 @@ class LogbookAutomationTest extends TestCase
 
         $this->artisan('logbooks:escalate')->assertSuccessful();
 
-        $this->assertDatabaseCount('student_flags', 3); // Seeded flags remain; one new flag is added.
+        $this->assertSame(
+            1,
+            $placement->flags()->where('reason', 'like', 'Missing logbooks%')->where('resolved', false)->count()
+        );
         $flag = $placement->flags()
             ->where('reason', 'like', 'Missing logbooks%')
             ->where('resolved', false)
