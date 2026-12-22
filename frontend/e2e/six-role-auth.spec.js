@@ -13,7 +13,7 @@ const fillCredentials = async (page, email) => {
   await page.goto('/login');
   await page.locator('#email').fill(email);
   await page.locator('#password').fill('password123');
-  await page.getByRole('button', { name: 'Sign In' }).click();
+  await page.locator('form button[type="submit"]').click();
 };
 
 for (const account of accounts) {
