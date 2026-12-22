@@ -21,12 +21,12 @@ for (const account of accounts) {
   test(`${account.role} can sign in and retain its authenticated portal session`, async ({ page }) => {
     await fillCredentials(page, account.email);
 
-    await expect(page).toHaveURL(new RegExp(`${account.route.replaceAll('/', '\\\\/')}\\\\/?$`));
+    await expect(page).toHaveURL(new RegExp(`${account.route}/?$`));
     await expect(page.getByText('Verifying session...')).toHaveCount(0);
 
     // A reload must restore the user from the real Sanctum session, not only React state.
     await page.reload();
-    await expect(page).toHaveURL(new RegExp(`${account.route.replaceAll('/', '\\\\/')}\\\\/?$`));
+    await expect(page).toHaveURL(new RegExp(`${account.route}/?$`));
     await expect(page.getByText('Verifying session...')).toHaveCount(0);
   });
 }
