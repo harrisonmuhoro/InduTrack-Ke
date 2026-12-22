@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\CompanySupervisor;
 use App\Models\AttachmentSlot;
 use App\Models\Application;
+use App\Http\Resources\CompanyManager\ApplicantResource;
 use Illuminate\Http\Request;
 
 class CompanyController extends Controller
@@ -21,19 +22,19 @@ class CompanyController extends Controller
     {
         $user = $request->user();
 
-        // 1. Company supervisor: strictly via assigned supervisor relationship
-        if ($user->isCompanySupervisor()) {
-            $supervisor = CompanySupervisor::where('user_id', $user->id)->first();
-            return $supervisor?->company;
+        if ($user->isCompany() && $user->isCompanySupervisor() && !$user->hasConsistentCompanyScope()) {
+            return null;
         }
 
-        // 2. Company manager: strictly via direct company_id on users table
-        if ($user->isCompany() && $user->company_id) {
-            return Company::find($user->company_id);
+        if ($user->isCompany() && $user->hasConsistentCompanyScope()) {
+            return $user->company_id ? Company::find($user->company_id) : null;
         }
 
-        // 3. Fallback if user has direct company_id
-        if ($user->company_id) {
+        if ($user->isActiveCompanySupervisor() && $user->hasConsistentCompanyScope()) {
+            return $user->companySupervisor->company;
+        }
+
+        if ($user->isSuperAdmin() && $user->company_id) {
             return Company::find($user->company_id);
         }
 
@@ -83,30 +84,23 @@ class CompanyController extends Controller
     public function applicants(Request $request, $slotId)
     {
         $company = $this->getCompany($request);
-        if (!$company) {
-            return response()->json(['message' => 'No company profile found for this user.'], 404);
-        }
-
-        $this->authorize('view', $company);
-
+        abort_unless($company, 403);
+        $this->authorize('manage', $company);
         $slot = $company->attachmentSlots()->findOrFail($slotId);
 
-        return response()->json($slot->applications()->with('student.user')->get());
+        return response()->json(ApplicantResource::collection(
+            $slot->applications()->with(['student.user', 'student.institution', 'slot'])->get()
+        )->resolve($request));
     }
 
     public function allApplicants(Request $request)
     {
         $company = $this->getCompany($request);
-        if (!$company) {
-            return response()->json(['message' => 'No company profile found for this user.'], 404);
-        }
+        abort_unless($company, 403);
+        $this->authorize('manage', $company);
+        $query = Application::with(['student.user', 'student.institution', 'slot'])
+            ->whereHas('slot', fn ($q) => $q->where('company_id', $company->id));
 
-        $this->authorize('view', $company);
-
-        $applications = Application::with('student.user', 'slot')
-            ->whereHas('slot', fn($q) => $q->where('company_id', $company->id))
-            ->get();
-
-        return response()->json($applications);
+        return response()->json(ApplicantResource::collection($query->get())->resolve($request));
     }
 }

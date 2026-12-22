@@ -9,6 +9,12 @@ class PlacementPolicy
 {
     public function view(User $user, Placement $placement): bool
     {
+        // A conflicting manager/supervisor identity must not gain placement access
+        // through a second role (for example, academic supervisor).
+        if ($user->isCompany() && $user->isCompanySupervisor() && !$user->hasConsistentCompanyScope()) {
+            return false;
+        }
+
         if ($user->isSuperAdmin()) {
             return true;
         }
@@ -24,7 +30,8 @@ class PlacementPolicy
         }
 
         // Assigned company supervisor (must be active)
-        if ($user->isActiveCompanySupervisor() && $placement->company_supervisor_id === $user->companySupervisor?->id) {
+        if ($user->isActiveCompanySupervisor() && $user->hasConsistentCompanyScope()
+            && $placement->company_supervisor_id === $user->companySupervisor?->id) {
             return true;
         }
 
@@ -34,7 +41,7 @@ class PlacementPolicy
         }
 
         // Company manager
-        if ($user->isCompany() && $placement->company_id === $user->getCompanyId()) {
+        if ($user->isCompany() && $user->hasConsistentCompanyScope() && $placement->company_id === $user->company_id) {
             return true;
         }
 

@@ -22,7 +22,7 @@ export function getHomeRouteForRole(role) {
 }
 
 export default function RoleRouteGuard({ allowedRoles, children }) {
-  const { user, role, loading } = useAuth();
+  const { user, role, roles = [], loading } = useAuth();
 
   if (loading) {
     return (
@@ -39,7 +39,11 @@ export default function RoleRouteGuard({ allowedRoles, children }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (Array.isArray(allowedRoles) && !allowedRoles.includes(role)) {
+  const hasAllowedRole = Array.isArray(allowedRoles)
+    ? allowedRoles.some(allowedRole => allowedRole === role || roles.includes(allowedRole))
+    : true;
+
+  if (!hasAllowedRole) {
     return <Navigate to={getHomeRouteForRole(role)} replace />;
   }
 

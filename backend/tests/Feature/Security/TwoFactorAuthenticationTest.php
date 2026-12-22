@@ -124,6 +124,7 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->postJson('/api/auth/2fa/verify', ['otp' => '123456'])
             ->assertOk()
             ->assertJsonPath('role', 'institution_admin')
+            ->assertJsonPath('roles', ['institution_admin'])
             ->assertJsonPath('context', 'Dr. Grace Njeri (Strathmore University)');
     }
 }

@@ -39,6 +39,7 @@ export default function CompanyDashboard() {
     const [weeklyLogsMap, setWeeklyLogsMap] = useState({});   // placementId -> weekly logs[]
     const [entriesMap, setEntriesMap] = useState({});         // placementId -> logbook entries[]
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(null);
 
     // Weekly log form state
     const [showForm, setShowForm] = useState(false);
@@ -61,6 +62,7 @@ export default function CompanyDashboard() {
 
     const fetchData = async () => {
         setLoading(true);
+        setLoadError(null);
         try {
             const res = await api.get('/supervisors/students');
             const list = Array.isArray(res.data) ? res.data : [];
@@ -96,6 +98,16 @@ export default function CompanyDashboard() {
             setEntriesMap(entMap);
         } catch (err) {
             console.error(err);
+            if (err.response?.status === 403) {
+                const message = err.response?.data?.message || '';
+                if (message.includes('company scope is inconsistent')) {
+                    setLoadError('Your manager and supervisor assignments do not match. Please contact an administrator to reconcile your company access.');
+                } else {
+                    setLoadError('You do not currently have permission to view these placements. Please contact an administrator if you believe this is incorrect.');
+                }
+            } else {
+                setLoadError('We could not load your assigned placements. Please try again.');
+            }
         } finally {
             setLoading(false);
         }
@@ -408,7 +420,12 @@ star
 <td className="px-6 py-4 text-body-sm text-on-surface-variant" colSpan="6">Loading students…</td>
 </tr>
 )}
-{!loading && placements.length === 0 && (
+{!loading && loadError && (
+<tr>
+<td className="px-6 py-6 text-body-sm text-error" colSpan="6" role="alert">{loadError}</td>
+</tr>
+)}
+{!loading && !loadError && placements.length === 0 && (
 <tr>
 <td className="px-6 py-4 text-body-sm text-on-surface-variant" colSpan="6">No students assigned yet.</td>
 </tr>

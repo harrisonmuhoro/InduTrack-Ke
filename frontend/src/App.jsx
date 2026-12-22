@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import StudentLayout from './pages/student/StudentLayout';
 import StudentOverview from './pages/student/StudentOverview';
 import StudentApplications from './pages/student/StudentApplications';
@@ -9,7 +9,6 @@ import CompanyEvaluation from './pages/student/CompanyEvaluation';
 import StudentEvaluationResults from './pages/student/StudentEvaluationResults';
 import CompanyLayout from './pages/company/CompanyLayout';
 import CompanyOverview from './pages/company/CompanyOverview';
-import CompanyApplicants from './pages/company/CompanyApplicants';
 import CompanyEvaluationForm from './pages/company/CompanyEvaluationForm';
 import CompanyManagerLayout from './pages/company-manager/CompanyManagerLayout';
 import CompanyManagerDashboard from './pages/company-manager/CompanyManagerDashboard';
@@ -59,9 +58,9 @@ function App() {
         <Route path="evaluation" element={<CompanyEvaluation />} />
         <Route path="results" element={<StudentEvaluationResults />} />
       </Route>
-      <Route path="/company" element={<CompanyLayout />}>
+      <Route path="/company" element={<RoleRouteGuard allowedRoles={['company_supervisor', 'super_admin']}><CompanyLayout /></RoleRouteGuard>}>
         <Route index element={<CompanyOverview />} />
-        <Route path="applicants" element={<CompanyApplicants />} />
+        <Route path="applicants" element={<Navigate to="/company" replace />} />
         <Route path="evaluate" element={<CompanyEvaluationForm />} />
       </Route>
       <Route

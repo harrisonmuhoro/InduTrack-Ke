@@ -287,4 +287,19 @@ class User extends Authenticatable implements MustVerifyEmail
         // 3. Fallback for other roles if assigned
         return $this->company_id ?? $this->companySupervisor?->company_id;
     }
+
+    /**
+     * Mixed company accounts must point at the same persisted company through both
+     * relationships. This prevents an inconsistent supervisor assignment from being
+     * used to cross tenant boundaries.
+     */
+    public function hasConsistentCompanyScope(): bool
+    {
+        if (!$this->isCompany() || !$this->isCompanySupervisor()) {
+            return true;
+        }
+
+        return $this->company_id !== null
+            && $this->company_id === $this->companySupervisor?->company_id;
+    }
 }

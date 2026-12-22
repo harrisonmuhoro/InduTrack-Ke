@@ -30,6 +30,9 @@ class SupervisorController extends Controller
             if (!$user->isActiveCompanySupervisor()) {
                 return response()->json(['message' => 'Supervisor account is inactive.'], 403);
             }
+            if (!$user->hasConsistentCompanyScope()) {
+                return response()->json(['message' => 'Supervisor company scope is inconsistent.'], 403);
+            }
             $companySupervisor = CompanySupervisor::where('user_id', $user->id)->first();
             if ($companySupervisor) {
                 $placements = Placement::with('student.user', 'company', 'weeklyLogs')
@@ -84,6 +87,9 @@ class SupervisorController extends Controller
         ]);
 
         $user = $request->user();
+        if ($user->isCompanySupervisor() && (!$user->isActiveCompanySupervisor() || !$user->hasConsistentCompanyScope())) {
+            return response()->json(['message' => 'Forbidden. Supervisor company scope is invalid.'], 403);
+        }
         $placement = Placement::findOrFail($request->placement_id);
 
         // Explicit active placement validation
@@ -191,8 +197,15 @@ class SupervisorController extends Controller
         $placement = Placement::with('student')->findOrFail($request->placement_id);
         $user = $request->user();
 
+        // Do not allow a conflicting company identity to fall through to an
+        // academic-supervisor assignment on the same placement.
+        if ($user->isCompany() && $user->isCompanySupervisor() && !$user->hasConsistentCompanyScope()) {
+            return response()->json(['message' => 'Forbidden. Supervisor company scope is inconsistent.'], 403);
+        }
+
         $isAcademic = ($placement->academic_supervisor_id === $user->id);
-        $isCompany = ($user->companySupervisor && $placement->company_supervisor_id === $user->companySupervisor->id);
+        $isCompany = ($user->isActiveCompanySupervisor() && $user->hasConsistentCompanyScope()
+            && $user->companySupervisor && $placement->company_supervisor_id === $user->companySupervisor->id);
         $isInstAdmin = ($user->isInstitutionAdmin() && $placement->student?->institution_id === $user->institution_id);
 
         if (!$user->isSuperAdmin() && !$isAcademic && !$isCompany && !$isInstAdmin) {
