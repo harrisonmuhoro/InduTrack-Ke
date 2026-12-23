@@ -282,7 +282,14 @@ export default function LoginPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setStep(1); setOtp(''); setTempToken(''); setError(''); }}
+                    onClick={() => {
+                      setStep(1);
+                      setOtp('');
+                      setSetupRequired(false);
+                      setQrCodeSvg('');
+                      setSecret('');
+                      setError('');
+                    }}
                     className="w-full font-body-sm text-body-sm text-on-surface-variant hover:text-text-main transition-colors"
                   >
                     Cancel
