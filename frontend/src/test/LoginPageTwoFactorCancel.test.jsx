@@ -51,7 +51,7 @@ describe('LoginPage two-factor cancellation', () => {
     fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'password123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+    fireEvent.submit(screen.getByLabelText('Password').closest('form'));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Two-Factor Authentication' })).toBeInTheDocument();
