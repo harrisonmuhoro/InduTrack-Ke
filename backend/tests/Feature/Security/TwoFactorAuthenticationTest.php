@@ -99,7 +99,7 @@ class TwoFactorAuthenticationTest extends TestCase
             ->assertJsonPath('2fa_required', true)
             ->assertJsonPath('setup_required', false);
 
-        $google2fa = \\Mockery::mock();
+        $google2fa = \Mockery::mock();
         $google2fa->shouldNotReceive('verifyKey');
         $this->app->instance('pragmarx.google2fa', $google2fa);
 
