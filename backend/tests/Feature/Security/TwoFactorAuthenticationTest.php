@@ -1,10 +1,10 @@
 <?php
 
-namespace Tests\\Feature\\Security;
+namespace Tests\Feature\Security;
 
-use App\\Models\\User;
-use Laravel\\Sanctum\\Sanctum;
-use Tests\\TestCase;
+use App\Models\User;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
 
 class TwoFactorAuthenticationTest extends TestCase
 {
@@ -12,7 +12,7 @@ class TwoFactorAuthenticationTest extends TestCase
     {
         parent::setUp();
         $this->artisan('migrate');
-        $this->seed(\\Database\\Seeders\\DatabaseSeeder::class);
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
         $this->withHeader('Origin', 'http://localhost:5173');
     }
 
@@ -34,7 +34,7 @@ class TwoFactorAuthenticationTest extends TestCase
 
         $this->getJson('/api/profile')->assertUnauthorized();
 
-        $google2fa = \\Mockery::mock();
+        $google2fa = \Mockery::mock();
         $google2fa->shouldReceive('verifyKey')->once()->with('TESTSECRET', '123456')->andReturnTrue();
         $this->app->instance('pragmarx.google2fa', $google2fa);
 
@@ -59,7 +59,7 @@ class TwoFactorAuthenticationTest extends TestCase
             'password' => 'password123',
         ])->assertOk()->assertJsonPath('2fa_required', true)->assertJsonPath('setup_required', true);
 
-        $google2fa = \\Mockery::mock();
+        $google2fa = \Mockery::mock();
         $google2fa->shouldReceive('generateSecretKey')->once()->andReturn('NEWSECRET');
         $google2fa->shouldReceive('getQRCodeInline')->once()->andReturn('<svg></svg>');
         $this->app->instance('pragmarx.google2fa', $google2fa);
@@ -99,7 +99,7 @@ class TwoFactorAuthenticationTest extends TestCase
             ->assertJsonPath('2fa_required', true)
             ->assertJsonPath('setup_required', false);
 
-        $google2fa = \\Mockery::mock();
+        $google2fa = \Mockery::mock();
         $google2fa->shouldNotReceive('verifyKey');
         $this->app->instance('pragmarx.google2fa', $google2fa);
 
@@ -116,7 +116,7 @@ class TwoFactorAuthenticationTest extends TestCase
         $user->forceFill(['two_factor_enabled' => true, 'google2fa_secret' => 'TESTSECRET'])->save();
         Sanctum::actingAs($user);
 
-        $google2fa = \\Mockery::mock();
+        $google2fa = \Mockery::mock();
         $google2fa->shouldReceive('verifyKey')->once()->with('TESTSECRET', '123456')->andReturnTrue();
         $this->app->instance('pragmarx.google2fa', $google2fa);
 
@@ -143,7 +143,7 @@ class TwoFactorAuthenticationTest extends TestCase
             'password' => 'password123',
         ])->assertOk()->assertJsonPath('2fa_required', true);
 
-        $google2fa = \\Mockery::mock();
+        $google2fa = \Mockery::mock();
         $google2fa->shouldReceive('verifyKey')->once()->with('ADMINSECRET', '123456')->andReturnTrue();
         $this->app->instance('pragmarx.google2fa', $google2fa);
 
