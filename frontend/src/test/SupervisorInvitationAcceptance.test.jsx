@@ -2,9 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../App';
-import api from '../axios';
+import api, { apiOrigin } from '../axios';
 
 vi.mock('../axios', () => ({
+  apiOrigin: 'https://api.example.test',
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
 
@@ -25,6 +26,7 @@ describe('Supervisor invitation acceptance', () => {
     fireEvent.click(screen.getByRole('button', { name: /Accept invitation/i }));
 
     await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith('/sanctum/csrf-cookie', { baseURL: apiOrigin });
       expect(api.post).toHaveBeenCalledWith('/auth/supervisor-invitations/accept', {
         token: 'secret-token',
         name: null,
@@ -51,6 +53,9 @@ describe('Supervisor invitation acceptance', () => {
     fireEvent.change(screen.getByLabelText(/Confirm password/i), { target: { value: 'StrongPass#2026' } });
     fireEvent.click(screen.getByRole('button', { name: /Accept invitation/i }));
 
-    await waitFor(() => expect(screen.getByText(/invalid, expired, or has already been used/i)).toBeInTheDocument());
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith('/sanctum/csrf-cookie', { baseURL: apiOrigin });
+      expect(screen.getByText(/invalid, expired, or has already been used/i)).toBeInTheDocument();
+    });
   });
 });

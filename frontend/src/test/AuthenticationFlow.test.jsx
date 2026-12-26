@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import SupervisorInvitationAcceptance from '../pages/SupervisorInvitationAcceptance';
-import api from '../axios';
+import api, { apiOrigin } from '../axios';
 
 vi.mock('../axios', () => ({
+  apiOrigin: 'https://api.example.test',
   default: {
     get: vi.fn(),
     post: vi.fn(),
@@ -28,7 +29,7 @@ describe('browser authentication session contract', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accept invitation' }));
 
     await waitFor(() => {
-      expect(api.get).toHaveBeenCalledWith('/sanctum/csrf-cookie', { baseURL: 'http://localhost:8000' });
+      expect(api.get).toHaveBeenCalledWith('/sanctum/csrf-cookie', { baseURL: apiOrigin });
       expect(api.post).toHaveBeenCalledWith('/auth/supervisor-invitations/accept', {
         token: 'test-token',
         name: null,

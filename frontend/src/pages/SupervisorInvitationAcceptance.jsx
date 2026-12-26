@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, KeyRound } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import api from '../axios';
+import api, { apiOrigin } from '../axios';
 
 export default function SupervisorInvitationAcceptance() {
   const location = useLocation();
@@ -32,7 +32,7 @@ export default function SupervisorInvitationAcceptance() {
 
     setSaving(true);
     try {
-      await api.get('/sanctum/csrf-cookie', { baseURL: 'http://localhost:8000' });
+      await api.get('/sanctum/csrf-cookie', { baseURL: apiOrigin });
       await api.post('/auth/supervisor-invitations/accept', {
         token,
         name: name.trim() || null,
