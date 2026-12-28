@@ -84,6 +84,35 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->postJson('/api/auth/2fa/verify', ['otp' => '123456'])->assertUnauthorized();
     }
 
+    public function test_pending_two_factor_challenge_expires_for_setup_and_verification(): void
+    {
+        $user = User::where('email', 'supervisor@uonbi.ac.ke')->firstOrFail();
+        $user->forceFill([
+            'google2fa_secret' => 'TESTSECRET',
+            'two_factor_enabled' => true,
+        ])->save();
+
+        $google2fa = \Mockery::mock();
+        $google2fa->shouldNotReceive('verifyKey');
+        $this->app->instance('pragmarx.google2fa', $google2fa);
+
+        foreach ([
+            'verification' => fn () => $this->postJson('/api/auth/2fa/verify', ['otp' => '123456']),
+            'setup' => fn () => $this->postJson('/api/auth/2fa/setup'),
+        ] as $request) {
+            $this->postJson('/api/auth/login', [
+                'email' => $user->email,
+                'password' => 'password123',
+            ])->assertOk()
+                ->assertJsonPath('2fa_required', true)
+                ->assertJsonPath('setup_required', false);
+
+            $this->travel(301)->seconds();
+            $request()->assertUnauthorized();
+            $this->travelBack();
+        }
+    }
+
     public function test_disabling_two_factor_requires_password_and_valid_otp(): void
     {
         $user = User::where('email', 'john.doe@student.uonbi.ac.ke')->firstOrFail();
