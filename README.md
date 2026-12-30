@@ -171,9 +171,9 @@ InduTrack KE has **6 distinct roles**, each with a dedicated dashboard and permi
 
 ### Prerequisites
 
-- PHP **8.2+** with extensions: `pdo_mysql`, `mbstring`, `openssl`, `xml`
+- PHP **8.3+** with extensions: `pdo_mysql`, `mbstring`, `openssl`, `xml`
 - Composer
-- Node.js **v18+** & npm
+- Node.js **26 LTS** & npm
 - MySQL **8.0+**
 - Redis (for queue processing)
 
